@@ -1,4 +1,5 @@
 import type { Task, Context, Tag, ClarificationItem, ContextEvent, TimeBlock, Note, EntityLink } from '@/types'
+import type { RawInput } from '@/types/rawinput'
 import { TaskStatus, TaskPriority, TaskEnergy, ContextStatus, ContextKind, ClarificationKind, ClarificationStatus } from '@/types'
 
 let counter = 0
@@ -57,6 +58,20 @@ export function makeNote(overrides: Partial<Note> = {}): Note {
     source: 'manual',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+export function makeRawInput(overrides: Partial<RawInput> = {}): RawInput {
+  counter++
+  return {
+    id: `raw-input-${counter}`,
+    sourceType: 'manual',
+    status: 'inbox',
+    rawContent: `Captured thought ${counter}`,
+    retryCount: 0,
+    maxRetries: 3,
+    createdAt: new Date().toISOString(),
     ...overrides,
   }
 }

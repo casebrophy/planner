@@ -1,52 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import SearchView from '@/views/SearchView.vue'
-import { makeTask, makeQueryResult } from '../helpers/testFactories'
+import { makeTask, makeNote, makeRawInput, makeQueryResult } from '../helpers/testFactories'
 import { taskService } from '@/services/taskService'
-import { contextService } from '@/services/contextService'
-import { tagService } from '@/services/tagService'
-import { nextTick } from 'vue'
+import { noteService } from '@/services/noteService'
+import { rawinputService } from '@/services/rawinputService'
 
 vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
 }))
 
-vi.mock('@/services/taskService', () => ({
-  taskService: {
-    list: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
-
-vi.mock('@/services/contextService', () => ({
-  contextService: {
-    list: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
-
-vi.mock('@/services/tagService', () => ({
-  tagService: {
-    list: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    getByTask: vi.fn(),
-    addToTask: vi.fn(),
-    removeFromTask: vi.fn(),
-    getByContext: vi.fn(),
-    addToContext: vi.fn(),
-    removeFromContext: vi.fn(),
-  },
-}))
+vi.mock('@/services/taskService', () => ({ taskService: { list: vi.fn() } }))
+vi.mock('@/services/noteService', () => ({ noteService: { list: vi.fn() } }))
+vi.mock('@/services/rawinputService', () => ({ rawinputService: { list: vi.fn() } }))
 
 const mockPush = vi.fn()
 vi.mock('vue-router', () => ({
@@ -58,12 +25,8 @@ function mountView() {
     global: {
       plugins: [createPinia()],
       stubs: {
-        PageHeader: { template: '<div><slot name="actions" /></div>' },
-        LoadingSpinner: { template: '<div data-testid="loading-spinner" />' },
-        EmptyState: { template: '<div data-testid="empty-state" />', props: ['title', 'message'] },
-        TaskCard: { template: '<div data-testid="task-card" />', props: ['task'], emits: ['click'] },
-        ContextCard: { template: '<div data-testid="context-card" />', props: ['context'], emits: ['click'] },
-        TagBadge: { template: '<div data-testid="tag-badge" />', props: ['tag'] },
+        PageHeader: true,
+        RouterLink: { template: '<a><slot /></a>' },
         SearchBar: {
           template: '<input data-testid="search-bar" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
           props: ['modelValue'],
@@ -78,8 +41,8 @@ describe('SearchView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(taskService.list).mockResolvedValue(makeQueryResult([]))
-    vi.mocked(contextService.list).mockResolvedValue(makeQueryResult([]))
-    vi.mocked(tagService.list).mockResolvedValue(makeQueryResult([]))
+    vi.mocked(noteService.list).mockResolvedValue(makeQueryResult([]))
+    vi.mocked(rawinputService.list).mockResolvedValue(makeQueryResult([]))
   })
 
   it('shows initial state message before searching', () => {
@@ -88,44 +51,32 @@ describe('SearchView', () => {
     wrapper.unmount()
   })
 
-  it('has tab buttons', () => {
+  it('shows results from the inbox, tasks and notes, marking archived ones', async () => {
+    vi.mocked(taskService.list).mockResolvedValue(
+      makeQueryResult([makeTask({ title: 'Old boiler', archivedAt: new Date().toISOString() })]),
+    )
+    vi.mocked(noteService.list).mockResolvedValue(makeQueryResult([makeNote({ content: 'Boiler manual' })]))
+    vi.mocked(rawinputService.list).mockResolvedValue(
+      makeQueryResult([makeRawInput({ rawContent: 'boiler is leaking' })]),
+    )
+
     const wrapper = mountView()
-    const buttons = wrapper.findAll('button')
-    const tabLabels = buttons.map((b) => b.text())
-    expect(tabLabels).toContain('All')
-    expect(tabLabels).toContain('Tasks')
-    expect(tabLabels).toContain('Contexts')
-    expect(tabLabels).toContain('Tags')
-    wrapper.unmount()
-  })
+    await wrapper.find('[data-testid="search-bar"]').setValue('boiler')
+    await flushPromises()
 
-  it('tab switching works', async () => {
-    const wrapper = mountView()
-    const buttons = wrapper.findAll('button')
-    const tasksBtn = buttons.find((b) => b.text().includes('Tasks'))
-    expect(tasksBtn).toBeDefined()
-
-    await tasksBtn!.trigger('click')
-    await nextTick()
-
-    // Tasks tab should now be active (has the active class)
-    expect(tasksBtn!.classes()).toContain('bg-gray-800')
+    expect(wrapper.text()).toContain('Old boiler')
+    expect(wrapper.text()).toContain('Archived')
+    expect(wrapper.text()).toContain('Boiler manual')
+    expect(wrapper.text()).toContain('boiler is leaking')
     wrapper.unmount()
   })
 
   it('shows empty state when no results match', async () => {
-    vi.mocked(taskService.list).mockResolvedValue(makeQueryResult([makeTask({ title: 'unrelated' })]))
-
     const wrapper = mountView()
-    await nextTick()
+    await wrapper.find('[data-testid="search-bar"]').setValue('nothing')
+    await flushPromises()
 
-    // Manually trigger a search by calling the composable's search via store population
-    // We need to simulate the search having been done with no matching results
-    // The simplest way is to check that EmptyState renders when hasSearched=true and totalResults=0
-    // This requires the stores to be populated with items that don't match the query
-    // Since we stubbed SearchBar, we can't easily trigger the watch, so we verify initial state instead
-    expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Type at least 2 characters to search')
+    expect(wrapper.text()).toContain("No results found for 'nothing'")
     wrapper.unmount()
   })
 })

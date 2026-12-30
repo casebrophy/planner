@@ -6,6 +6,17 @@
 
 ---
 
+## Rework (current)
+
+The app grew past what was useful day to day, so it is being cut back to a core and extended again one step at a time. The phases below describe what was built before and what may return.
+
+1. **Small core** — Inbox, Today, Tasks, Notes, Search. Captures land whole and wait for confirmation. Everything else is switched off, not removed: background work by `PLANNER_FEATURES_AUTOMATION`, screens by `config/features.ts`.
+2. **Audio** — record or upload to the server, transcribe there, keep the recording for replay.
+3. **Sorting** — read a whole capture once and suggest what it is; the user accepts or changes it.
+4. **Recorder** — ESP32 device that uploads over Wi-Fi. Then features return one at a time. Natural-language search over the knowledge base is planned as a later extension.
+
+---
+
 ## Phase 1 — Working core  ✅ Complete
 **Goal:** Tasks work end-to-end via Claude and voice — capture, view, complete.
 **Deliverables:**

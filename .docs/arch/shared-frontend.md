@@ -91,8 +91,7 @@ Returns: `{ active: Ref<boolean>, start(), stop() }`
 Purpose: Polls a function every intervalMs; pauses when document is hidden, immediate fetch on tab re-focus.
 
 ### useSearch (`composables/useSearch.ts`)
-Returns: `{ query, activeTab, loading, hasSearched, filteredTasks, filteredContexts, filteredTags, totalResults, search(), setTab() }`
-Purpose: Multi-tab search across tasks/contexts/tags; 2-char minimum, debounced fetch, tab filtering.
+See search-frontend.md.
 
 ### useQueryParams (`composables/useQueryParams.ts`)
 Returns: void (syncs refs to URL params bidirectionally)

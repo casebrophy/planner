@@ -25,3 +25,20 @@ export interface RawInput {
   result?: PipelineResult
   createdAt: string
 }
+
+// What an inbox item becomes. Title, description and dueDate are for tasks,
+// content is for notes. With keep, the item also stays in the inbox.
+export interface FileRequest {
+  kind: 'task' | 'note'
+  title?: string
+  description?: string
+  dueDate?: string
+  content?: string
+  keep?: boolean
+}
+
+export interface FileResult {
+  kind: 'task' | 'note'
+  id: string
+  rawInput: RawInput
+}

@@ -10,6 +10,11 @@ vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
 }))
 
+vi.mock('@/config/features', async (importOriginal) => {
+  const { features } = await importOriginal<typeof import('@/config/features')>()
+  return { features: { ...features, contexts: true, links: true } }
+})
+
 vi.mock('@/stores/entityLinkStore', () => {
   const mockStore = {
     fetchLinks: vi.fn().mockResolvedValue(undefined),

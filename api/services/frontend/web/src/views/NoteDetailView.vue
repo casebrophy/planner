@@ -7,6 +7,7 @@ import { useContextStore } from '@/stores/contextStore'
 import { useEntityLinkStore } from '@/stores/entityLinkStore'
 import { useNoteStore } from '@/stores/noteStore'
 import { useRelatedByContext } from '@/composables/useRelatedByContext'
+import { features } from '@/config/features'
 import NoteForm from '@/components/notes/NoteForm.vue'
 import TagList from '@/components/tags/TagList.vue'
 import TagPicker from '@/components/tags/TagPicker.vue'
@@ -27,12 +28,12 @@ const noteId = route.params.id as string
 const { note, tags, loading, update, remove, addTag, removeTag } = useNoteDetail(noteId)
 const tagStore = useTagStore()
 const contextStore = useContextStore()
-contextStore.fetchAll()
+if (features.contexts) contextStore.fetchAll()
 const entityLinkStore = useEntityLinkStore()
 const noteStore = useNoteStore()
 
 const { tasks: sameContextTasks, notes: sameContextNotes } = useRelatedByContext(
-  computed(() => note.value?.contextId),
+  computed(() => (features.links ? note.value?.contextId : undefined)),
   'note',
   noteId,
 )
@@ -42,7 +43,7 @@ const hasSameContextItems = computed(() =>
 )
 
 watchEffect(async () => {
-  if (note.value?.id) {
+  if (features.links && note.value?.id) {
     await entityLinkStore.fetchLinks('note', note.value.id)
   }
 })
@@ -156,6 +157,22 @@ async function handleCreateTag(name: string) {
     >
       <!-- View Mode -->
       <div v-if="!editing">
+        <!-- Archived banner -->
+        <div
+          v-if="note.archivedAt"
+          class="mb-4 p-3 rounded-lg bg-gray-800/60 border border-gray-700 flex items-center justify-between gap-3"
+        >
+          <p class="text-sm text-gray-300">
+            This note is archived.
+          </p>
+          <button
+            class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
+            @click="update({ archived: false })"
+          >
+            Restore
+          </button>
+        </div>
+
         <!-- Unconfirmed classification banner -->
         <div
           v-if="note.unconfirmed"
@@ -215,7 +232,7 @@ async function handleCreateTag(name: string) {
             <span class="text-gray-300">{{ note.source }}</span>
           </div>
           <div
-            v-if="note.contextId"
+            v-if="features.contexts && note.contextId"
             class="flex justify-between"
           >
             <span class="text-gray-500">Context</span>
@@ -250,7 +267,10 @@ async function handleCreateTag(name: string) {
         </div>
 
         <!-- Activity Tracking -->
-        <div class="mt-6">
+        <div
+          v-if="features.activity"
+          class="mt-6"
+        >
           <div class="flex items-center justify-between mb-2">
             <h4 class="text-sm font-medium text-gray-300">
               Activity
@@ -273,7 +293,10 @@ async function handleCreateTag(name: string) {
         </div>
 
         <!-- Activity Thread -->
-        <div class="mt-6">
+        <div
+          v-if="features.threads"
+          class="mt-6"
+        >
           <ThreadPanel
             subject-type="note"
             :subject-id="noteId"
@@ -281,7 +304,10 @@ async function handleCreateTag(name: string) {
         </div>
 
         <!-- Related Items Panel -->
-        <div class="mt-6">
+        <div
+          v-if="features.links"
+          class="mt-6"
+        >
           <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">
             Related Items
           </h3>

@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { TaskPriority, TaskEnergy, TaskStatus } from '@/types/enums'
 import type { Task, NewTask, UpdateTask } from '@/types'
 import { useContextStore } from '@/stores/contextStore'
+import { features } from '@/config/features'
 
 const props = defineProps<{
   task?: Task | null
@@ -139,7 +140,7 @@ function handleSubmit() {
         </select>
       </div>
 
-      <div>
+      <div v-if="features.energy">
         <label class="block text-sm font-medium text-gray-300 mb-1">Energy</label>
         <select
           v-model="energy"
@@ -157,7 +158,7 @@ function handleSubmit() {
         </select>
       </div>
 
-      <div>
+      <div v-if="features.contexts">
         <label class="block text-sm font-medium text-gray-300 mb-1">Context</label>
         <select
           v-model="contextId"
@@ -209,7 +210,7 @@ function handleSubmit() {
         </select>
       </div>
       <div
-        v-if="mode === 'edit'"
+        v-if="features.debrief && mode === 'edit'"
         class="col-span-2"
       >
         <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">

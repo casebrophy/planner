@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia } from 'pinia'
-import { mount } from '@vue/test-utils'
-import { defineComponent, nextTick } from 'vue'
+import { mount, flushPromises } from '@vue/test-utils'
+import { defineComponent } from 'vue'
 import { useToday } from '@/composables/useToday'
 import { makeTask } from '../helpers/testFactories'
 import { TaskStatus } from '@/types'
-import type { Context } from '@/types'
+import type { CalendarEvent, Task } from '@/types'
 import { fetchAllPages } from '@/services/fetchAllPages'
+import { calendarEventService } from '@/services/calendarEventService'
 
 vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -15,25 +16,6 @@ vi.mock('@/stores/toastStore', () => ({
 vi.mock('@/services/fetchAllPages', () => ({
   fetchAllPages: vi.fn(),
 }))
-
-let mockContextItems: Context[] = []
-
-vi.mock('@/stores/contextStore', () => {
-  return {
-    useContextStore: () => ({
-      get items() {
-        return mockContextItems
-      },
-      set items(val) {
-        mockContextItems = val
-      },
-      fetchAll: vi.fn().mockImplementation(() => {
-        mockContextItems = []
-        return Promise.resolve()
-      }),
-    }),
-  }
-})
 
 function withSetup<T>(composable: () => T) {
   let result!: T
@@ -68,6 +50,34 @@ function tomorrow(): string {
   return d.toISOString()
 }
 
+function at(dayOffset: number, hour = 12): string {
+  const d = new Date()
+  d.setDate(d.getDate() + dayOffset)
+  d.setHours(hour, 0, 0, 0)
+  return d.toISOString()
+}
+
+function makeEvent(overrides: Partial<CalendarEvent>): CalendarEvent {
+  return {
+    id: 'event-1',
+    title: 'Dentist',
+    description: '',
+    startsAt: at(0),
+    endsAt: at(0, 13),
+    allDay: false,
+    createdAt: at(0),
+    updatedAt: at(0),
+    ...overrides,
+  }
+}
+
+function mockData(tasks: Task[], events: CalendarEvent[] = []) {
+  vi.mocked(fetchAllPages).mockImplementation((async (service: unknown) => {
+    const items = service === calendarEventService ? events : tasks
+    return { items, total: items.length }
+  }) as unknown as typeof fetchAllPages)
+}
+
 describe('useToday', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -77,11 +87,10 @@ describe('useToday', () => {
     const overdueTask = makeTask({ status: TaskStatus.Open, dueDate: yesterday() })
     const doneTask = makeTask({ status: TaskStatus.Done, dueDate: yesterday() })
     const futureTask = makeTask({ status: TaskStatus.Open, dueDate: tomorrow() })
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [overdueTask, doneTask, futureTask], total: 3 })
+    mockData([overdueTask, doneTask, futureTask])
 
     const { result, wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    await flushPromises()
 
     expect(result.overdueTasks.value).toHaveLength(1)
     expect(result.overdueTasks.value[0]!.id).toBe(overdueTask.id)
@@ -92,11 +101,10 @@ describe('useToday', () => {
   it('dueTodayTasks filters correctly', async () => {
     const todayTask = makeTask({ status: TaskStatus.Open, dueDate: todayDate() })
     const pastTask = makeTask({ status: TaskStatus.Open, dueDate: yesterday() })
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [todayTask, pastTask], total: 2 })
+    mockData([todayTask, pastTask])
 
     const { result, wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    await flushPromises()
 
     expect(result.dueTodayTasks.value).toHaveLength(1)
     expect(result.dueTodayTasks.value[0]!.id).toBe(todayTask.id)
@@ -104,53 +112,56 @@ describe('useToday', () => {
     wrapper.unmount()
   })
 
-  it('inProgressTasks filters by status', async () => {
-    const ipTask = makeTask({ status: TaskStatus.Blocked })
-    const todoTask = makeTask({ status: TaskStatus.Open })
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [ipTask, todoTask], total: 2 })
+  it('lists open tasks with no date and tasks due this week', async () => {
+    const undated = makeTask({ status: TaskStatus.Blocked, dueDate: undefined })
+    const soon = makeTask({ status: TaskStatus.Open, dueDate: tomorrow() })
+    const later = makeTask({ status: TaskStatus.Open, dueDate: at(20) })
+    mockData([undated, soon, later])
 
     const { result, wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    await flushPromises()
 
-    expect(result.blockedTasks.value).toHaveLength(1)
-    expect(result.blockedTasks.value[0]!.id).toBe(ipTask.id)
+    expect(result.undatedTasks.value.map((t) => t.id)).toEqual([undated.id])
+    expect(result.dueSoonTasks.value.map((t) => t.id)).toEqual([soon.id])
 
     wrapper.unmount()
   })
 
-  it('contextMap returns an object', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [], total: 0 })
+  it('splits events into today and the coming week', async () => {
+    const ongoing = makeEvent({ id: 'ongoing', startsAt: at(-2), endsAt: at(1) })
+    const today = makeEvent({ id: 'today' })
+    const soon = makeEvent({ id: 'soon', startsAt: at(3), endsAt: at(3, 13) })
+    const past = makeEvent({ id: 'past', startsAt: at(-3), endsAt: at(-3, 13) })
+    const far = makeEvent({ id: 'far', startsAt: at(12), endsAt: at(12, 13) })
+    mockData([], [far, soon, today, past, ongoing])
 
     const { result, wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    await flushPromises()
 
-    expect(result.contextMap.value).toBeDefined()
-    expect(typeof result.contextMap.value).toBe('object')
+    expect(result.todayEvents.value.map((e) => e.id)).toEqual(['ongoing', 'today'])
+    expect(result.upcomingEvents.value.map((e) => e.id)).toEqual(['soon'])
 
     wrapper.unmount()
   })
 
-  it('load fetches tasks and contexts', async () => {
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [], total: 0 })
+  it('reports a failed load instead of looking empty', async () => {
+    vi.mocked(fetchAllPages).mockRejectedValue(new Error('offline'))
 
-    const { wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    const { result, wrapper } = withSetup(() => useToday())
+    await flushPromises()
 
-    expect(fetchAllPages).toHaveBeenCalledTimes(1)
+    expect(result.error.value).toBe('offline')
+    expect(result.loading.value).toBe(false)
 
     wrapper.unmount()
   })
 
   it('cancelled tasks are excluded from overdue', async () => {
     const cancelledTask = makeTask({ status: TaskStatus.Dismissed, dueDate: yesterday() })
-    vi.mocked(fetchAllPages).mockResolvedValue({ items: [cancelledTask], total: 1 })
+    mockData([cancelledTask])
 
     const { result, wrapper } = withSetup(() => useToday())
-    await nextTick()
-    await nextTick()
+    await flushPromises()
 
     expect(result.overdueTasks.value).toHaveLength(0)
 

@@ -392,6 +392,10 @@ Valid statuses: `open`, `blocked`, `done`, `dismissed`
 - New filter field: add to business QueryFilter → app parseFilter() (parse from query param) → store applyFilter() (build WHERE clause)
 - New order field: add to business order constants → app parseOrder() (request field name) → store orderByFields (SQL column name)
 
+### ⚠ archived_at
+`archivedAt` in responses, `archived: true|false` in PUT. Queries leave archived rows out unless `include_archived=true` (`QueryFilter.IncludeArchived`). `admin archive` hides everything current, `admin archive --undo` brings it back, `--dry-run` only counts.
+`GET /tasks` also takes `search` (title and description).
+
 ### ⚠ Recurrence system
 
 **Fields:**

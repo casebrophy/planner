@@ -19,6 +19,7 @@ export interface Task {
   completedAt?: string
   trackOutcome?: boolean
   unconfirmed?: boolean
+  archivedAt?: string
 }
 
 export interface NewTask {
@@ -45,6 +46,7 @@ export interface UpdateTask {
   blockedReason?: string
   recurrenceRule?: string
   trackOutcome?: boolean
+  archived?: boolean
 }
 
 export interface TaskFilter {
@@ -55,4 +57,6 @@ export interface TaskFilter {
   startDueDate?: string
   endDueDate?: string
   hasRecurrence?: boolean
+  search?: string
+  includeArchived?: boolean
 }

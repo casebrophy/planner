@@ -6,7 +6,8 @@ Route-level views that aggregate data from multiple domains. Views wire composab
 
 | Route | View | Nesting |
 |-------|------|---------|
-| / | redirect → /dashboard | — |
+| / | redirect → /inbox | — |
+| /inbox | InboxView | standalone |
 | /dashboard | DashboardView | standalone |
 | /today | TodayView | standalone |
 | /tasks | TaskBoardView | parent |
@@ -24,10 +25,13 @@ Route-level views that aggregate data from multiple domains. Views wire composab
 | /clarifications | ClarificationView | standalone |
 | /search | SearchView | standalone |
 | /settings | SettingsView | standalone |
+| /daily-plan | DailyPlanView | standalone |
 | /capture | CaptureView | standalone |
 | /receipts | ReceiptCaptureView | standalone |
 
-> `DailyPlanView.vue` exists in views/ but is **NOT registered in the router**. It duplicates much of TodayView's plan mode — appears to be an older standalone plan page that was superseded.
+> **Navigation shows five of these:** Inbox, Today, Tasks, Notes, Search (`config/navigation.ts`, rendered by `AppSidebar` and, on phones, `MobileTabBar`). The other routes still work by address.
+>
+> **`config/features.ts`** hides contexts, energy, activity, threads, links, debrief and classify inside the pages that remain. Set a flag to `true` to show that part again.
 
 ---
 
@@ -35,19 +39,18 @@ Route-level views that aggregate data from multiple domains. Views wire composab
 
 ### Planning / Today
 
+#### `views/InboxView.vue`
+Route: `/inbox`. See inbox-frontend.md.
+
 #### `views/TodayView.vue`
-Route: `/today`  
-Composables: `useToday`, `useDailyPlan`  
-Components: PageHeader, TaskCard, PlanItemCard, PlanGroupHeader, LoadingSpinner, EmptyState, VueDraggable  
-Types: `DailyPlanItem` (from `@/types/dailyPlan`)  
-Purpose: **Dual-mode Today view.** When a daily plan exists, renders grouped `PlanItemCard` rows with drag-to-reorder, complete, and dismiss (with inline dismiss modal). When no plan exists, falls back to urgency buckets: Overdue / Due Today / Blocked / Needs Classification using `useToday`. Regenerate button triggers `useDailyPlan.regenerate()`.
+Route: `/today`. See today-frontend.md.
 
 #### `views/DailyPlanView.vue`
-Route: **unregistered**  
+Route: `/daily-plan` (not in the navigation)  
 Composables: `useDailyPlan`  
 Components: PageHeader, PlanItemCard, PlanGroupHeader, LoadingSpinner, EmptyState, VueDraggable  
 Types: `DailyPlanItem`  
-Purpose: Standalone daily plan page (superseded by TodayView). Contains identical dismiss modal and reorder logic to TodayView. Safe to delete or consolidate.
+Purpose: Generated daily plan with drag-to-reorder, complete and dismiss. The nightly job that fills it only runs with `PLANNER_FEATURES_AUTOMATION=true`.
 
 #### `views/DashboardView.vue`
 Route: `/dashboard`  
@@ -177,10 +180,7 @@ Components: PageHeader, ClarificationSession
 Purpose: AI clarification queue; shows pending count, delegates session interaction to ClarificationSession component.
 
 #### `views/SearchView.vue`
-Route: `/search`  
-Composables: `useSearch`  
-Components: PageHeader, SearchBar, TaskCard, ContextCard, TagBadge, LoadingSpinner, EmptyState  
-Purpose: Multi-tab search (All/Tasks/Contexts/Tags). Minimum 2 chars. Result counts per tab. Navigates to task-detail or context-detail on click.
+Route: `/search`. See search-frontend.md.
 
 #### `views/TransactionBoardView.vue`
 Route: `/transactions`  

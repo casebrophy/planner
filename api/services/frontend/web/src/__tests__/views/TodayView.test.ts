@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick, ref, computed } from 'vue'
+import { nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import TodayView from '@/views/TodayView.vue'
 import { makeTask, makeQueryResult } from '../helpers/testFactories'
 import { TaskStatus } from '@/types'
-import type { Task, Context, QueryResult } from '@/types'
+import type { Task, CalendarEvent, QueryResult } from '@/types'
 
 vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -16,44 +16,9 @@ vi.mock('@/services/fetchAllPages', () => ({
   fetchAllPages: vi.fn(),
 }))
 
-vi.mock('@/services/contextService', () => ({
-  contextService: {
-    list: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-}))
-
-vi.mock('@/stores/contextStore', () => {
-  return {
-    useContextStore: () => ({
-      items: ref([]),
-      fetchAll: vi.fn().mockResolvedValue({ items: [], total: 0 }),
-    }),
-  }
-})
-
-vi.mock('@/composables/useDailyPlan', () => ({
-  useDailyPlan: () => ({
-    plan: ref(null),
-    loading: ref(false),
-    generating: ref(false),
-    groupedItems: computed(() => []),
-    taskMap: computed(() => ({})),
-    completedCount: computed(() => 0),
-    totalCount: computed(() => 0),
-    refresh: vi.fn(),
-    regenerate: vi.fn(),
-    completeItem: vi.fn(),
-    dismissItem: vi.fn(),
-    reorderItem: vi.fn(),
-  }),
-}))
-
 import { fetchAllPages } from '@/services/fetchAllPages'
-import { contextService } from '@/services/contextService'
+import { calendarEventService } from '@/services/calendarEventService'
+import { useInboxStore } from '@/stores/inboxStore'
 
 function yesterday(): string {
   const d = new Date()
@@ -69,15 +34,18 @@ function todayDate(): string {
 
 async function mountView(
   taskData: QueryResult<Task> = makeQueryResult<Task>([]),
-  contextData: QueryResult<Context> = makeQueryResult<Context>([]),
+  events: CalendarEvent[] = [],
 ) {
-  vi.mocked(fetchAllPages).mockResolvedValue({ items: taskData.items, total: taskData.total ?? taskData.items.length })
-  vi.mocked(contextService.list).mockResolvedValue(contextData)
+  vi.mocked(fetchAllPages).mockImplementation((async (service: unknown) => {
+    const items = service === calendarEventService ? events : taskData.items
+    return { items, total: items.length }
+  }) as unknown as typeof fetchAllPages)
 
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'today', component: TodayView },
+      { path: '/inbox', name: 'inbox', component: { template: '<div />' } },
       { path: '/tasks/:id', name: 'task-detail', component: { template: '<div />' } },
     ],
   })
@@ -96,12 +64,12 @@ async function mountView(
 describe('TodayView', () => {
   it('shows loading spinner initially', async () => {
     vi.mocked(fetchAllPages).mockReturnValue(new Promise(() => {}))
-    vi.mocked(contextService.list).mockReturnValue(new Promise(() => {}))
 
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/', name: 'today', component: TodayView },
+        { path: '/inbox', name: 'inbox', component: { template: '<div />' } },
         { path: '/tasks/:id', name: 'task-detail', component: { template: '<div />' } },
       ],
     })
@@ -143,18 +111,59 @@ describe('TodayView', () => {
     const { wrapper } = await mountView(makeQueryResult([todayTask]))
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Due Today')
+    expect(wrapper.text()).toContain('Due today')
     expect(wrapper.text()).toContain('Today Task')
     wrapper.unmount()
   })
 
-  it('renders in progress section', async () => {
-    const ipTask = makeTask({ status: TaskStatus.Blocked, title: 'IP Task' })
-    const { wrapper } = await mountView(makeQueryResult([ipTask]))
+  it('renders open tasks with no date', async () => {
+    const task = makeTask({ status: TaskStatus.Blocked, title: 'Someday Task', dueDate: undefined })
+    const { wrapper } = await mountView(makeQueryResult([task]))
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Blocked')
-    expect(wrapper.text()).toContain('IP Task')
+    expect(wrapper.text()).toContain('No date yet')
+    expect(wrapper.text()).toContain('Someday Task')
+    wrapper.unmount()
+  })
+
+  it('renders events with an all-day event on its own date', async () => {
+    const now = new Date()
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+    const event: CalendarEvent = {
+      id: 'event-1',
+      title: 'Holiday',
+      description: '',
+      startsAt: `${day}T00:00:00Z`,
+      endsAt: `${day}T23:59:59Z`,
+      allDay: true,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    }
+    const { wrapper } = await mountView(makeQueryResult<Task>([]), [event])
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Holiday')
+    expect(wrapper.text()).toContain('All day')
+    wrapper.unmount()
+  })
+
+  it('points to the inbox when something is waiting', async () => {
+    const { wrapper } = await mountView()
+    useInboxStore().total = 3
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('3 items waiting in the Inbox')
+    wrapper.unmount()
+  })
+
+  it('shows an error rather than all clear when loading fails', async () => {
+    const { wrapper } = await mountView()
+    vi.mocked(fetchAllPages).mockRejectedValue(new Error('offline'))
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('offline')
+    expect(wrapper.text()).not.toContain('All clear!')
     wrapper.unmount()
   })
 })

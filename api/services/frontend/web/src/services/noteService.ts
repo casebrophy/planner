@@ -9,6 +9,7 @@ const noteCrud = createCRUDService<Note, NewNote, UpdateNote, NoteFilter>({
     task_id: f.taskId,
     source: f.source,
     search: f.search,
+    include_archived: f.includeArchived?.toString(),
   }),
 })
 

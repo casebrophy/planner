@@ -15,6 +15,7 @@ Create a `.env` file at repo root (Makefile auto-includes via `-include .env`):
 | `PLANNER_DB_NAME` | `planner` | |
 | `PLANNER_DB_DISABLE_TLS` | `true` | |
 | `PLANNER_AUTH_API_KEY` | `devkey123` | Must match sidecar's key — see Sidecar section |
+| `PLANNER_FEATURES_AUTOMATION` | `false` | Turns on background jobs, auto-classification and follow-up questions. Off, captures wait in the Inbox |
 
 ## Commands
 

@@ -12,6 +12,8 @@ const taskCrud = createCRUDService<Task, NewTask, UpdateTask, TaskFilter>({
     start_due_date: f.startDueDate,
     end_due_date: f.endDueDate,
     has_recurrence: f.hasRecurrence?.toString(),
+    search: f.search,
+    include_archived: f.includeArchived?.toString(),
   }),
 })
 

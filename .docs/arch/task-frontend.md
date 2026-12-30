@@ -2,6 +2,8 @@
 
 The task domain manages the lifecycle of individual work items, providing a comprehensive system for creating, filtering, and tracking tasks across contexts and time periods. It integrates with contexts for organizational grouping, tags for flexible labeling, and explicit entity links for cross-referencing. The system implements CRUD operations through a factory pattern, maintains pagination and filtering state through Pinia stores, and exposes task data through composables that power views and components.
 
+> **Hidden by default:** parts of these screens are switched off in `config/features.ts` (contexts, energy, activity, threads, links, debrief, classify). Archived items show a label and a Restore button.
+
 ## Core Types
 
 ```typescript

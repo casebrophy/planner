@@ -13,6 +13,7 @@ import {
   TaskPriority, TaskPriorityLabels,
   TaskEnergy, TaskEnergyLabels,
 } from '@/types/enums'
+import { features } from '@/config/features'
 import TaskForm from '@/components/tasks/TaskForm.vue'
 import TaskDebriefDialog from '@/components/tasks/TaskDebriefDialog.vue'
 import TagList from '@/components/tags/TagList.vue'
@@ -47,7 +48,7 @@ const tags = computed(() => tagStore.taskTags[props.taskId] ?? [])
 const { notes, loading: notesLoading, addNote, updateNote, deleteNote } = useTaskNotes(props.taskId)
 
 const { tasks: sameContextTasks, notes: sameContextNotes } = useRelatedByContext(
-  computed(() => task.value?.contextId),
+  computed(() => (features.links ? task.value?.contextId : undefined)),
   'task',
   props.taskId,
 )
@@ -68,7 +69,7 @@ watch(() => props.taskId, async (id) => {
 }, { immediate: true })
 
 watchEffect(async () => {
-  if (task.value?.id) {
+  if (features.links && task.value?.id) {
     await entityLinkStore.fetchLinks('task', task.value.id)
   }
 })
@@ -93,7 +94,7 @@ async function updateField(field: string, value: string | number | undefined) {
   if (!task.value) return
   const data: UpdateTask = { [field]: value }
   await taskStore.update(props.taskId, data)
-  if (field === 'status' && value === 'done') {
+  if (features.debrief && field === 'status' && value === 'done') {
     const skip = await shouldAutoSkip(task.value)
     if (!skip) {
       showDebrief.value = true
@@ -161,7 +162,7 @@ async function shouldAutoSkip(currentTask: Task | undefined): Promise<boolean> {
 
 async function handleUpdate(data: UpdateTask | Record<string, unknown>) {
   await taskStore.update(props.taskId, data as UpdateTask)
-  if ((data as UpdateTask).status === 'done') {
+  if (features.debrief && (data as UpdateTask).status === 'done') {
     const skip = await shouldAutoSkip(task.value || undefined)
     if (!skip) {
       showDebrief.value = true
@@ -233,6 +234,22 @@ function openRelatedTask(id: string) {
     >
       <!-- View Mode -->
       <div v-if="!editing">
+        <!-- Archived banner -->
+        <div
+          v-if="task.archivedAt"
+          class="mb-4 p-3 rounded-lg bg-gray-800/60 border border-gray-700 flex items-center justify-between gap-3"
+        >
+          <p class="text-sm text-gray-300">
+            This task is archived.
+          </p>
+          <button
+            class="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
+            @click="taskStore.update(taskId, { archived: false })"
+          >
+            Restore
+          </button>
+        </div>
+
         <!-- Unconfirmed classification banner -->
         <div
           v-if="task.unconfirmed"
@@ -321,7 +338,10 @@ function openRelatedTask(id: string) {
               </option>
             </select>
           </div>
-          <div class="flex items-center justify-between">
+          <div
+            v-if="features.energy"
+            class="flex items-center justify-between"
+          >
             <span class="text-gray-500">Energy</span>
             <select
               :value="task.energy"
@@ -436,7 +456,10 @@ function openRelatedTask(id: string) {
         </div>
 
         <!-- Activity Tracking -->
-        <div class="mt-6">
+        <div
+          v-if="features.activity"
+          class="mt-6"
+        >
           <div class="flex items-center justify-between mb-2">
             <h4 class="text-sm font-medium text-gray-300">
               Activity
@@ -459,7 +482,10 @@ function openRelatedTask(id: string) {
         </div>
 
         <!-- Activity Thread -->
-        <div class="mt-6">
+        <div
+          v-if="features.threads"
+          class="mt-6"
+        >
           <ThreadPanel
             subject-type="task"
             :subject-id="taskId"
@@ -467,7 +493,10 @@ function openRelatedTask(id: string) {
         </div>
 
         <!-- Related Items Panel -->
-        <div class="mt-6">
+        <div
+          v-if="features.links"
+          class="mt-6"
+        >
           <h3 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">
             Related Items
           </h3>

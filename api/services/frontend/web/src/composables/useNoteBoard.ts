@@ -38,6 +38,8 @@ export function useNoteBoard() {
   }
 
   onMounted(() => {
+    // The task drawer narrows this shared store to one task's notes. Undo that here.
+    if (store.filter.taskId) store.setFilter({})
     store.fetchList()
   })
 

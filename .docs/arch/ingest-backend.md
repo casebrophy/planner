@@ -287,6 +287,8 @@ Adding/modifying fixture assertions affects:
 
 ## Processing Pipeline
 
+> Runs only when `PLANNER_FEATURES_AUTOMATION=true`. Otherwise `ingestbus.WithInboxOnly()` makes email and text capture save the readable text as one `inbox` item and stop there.
+
 ### Email Pipeline (ProcessEmail / processRawInput)
 1. **Store raw_input** — Create raw_input record with status=pending
 2. **Parse email** — RFC 5322 MIME parsing → ParsedEmail (FromAddress, Subject, BodyText, BodyHTML, MessageID)
