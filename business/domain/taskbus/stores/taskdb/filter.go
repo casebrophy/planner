@@ -49,4 +49,11 @@ func applyFilter(filter taskbus.QueryFilter, data map[string]any, buf *bytes.Buf
 			buf.WriteString(" AND (recurrence_rule IS NULL OR recurrence_rule = '')")
 		}
 	}
+	if filter.Search != nil {
+		buf.WriteString(" AND (title ILIKE :search OR description ILIKE :search)")
+		data["search"] = "%" + *filter.Search + "%"
+	}
+	if !filter.IncludeArchived {
+		buf.WriteString(" AND archived_at IS NULL")
+	}
 }

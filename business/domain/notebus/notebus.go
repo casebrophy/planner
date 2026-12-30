@@ -83,6 +83,13 @@ func (b *Business) Update(ctx context.Context, note Note, un UpdateNote) (Note, 
 	if un.Unconfirmed != nil {
 		note.Unconfirmed = *un.Unconfirmed
 	}
+	if un.Archived != nil {
+		note.ArchivedAt = nil
+		if *un.Archived {
+			now := time.Now()
+			note.ArchivedAt = &now
+		}
+	}
 
 	note.UpdatedAt = time.Now()
 

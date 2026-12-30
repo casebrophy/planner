@@ -36,6 +36,7 @@ type Config struct {
 	EmbeddingBus     *embeddingbus.Business
 	KnowledgeGapBus  *knowledgegapbus.Business
 	UserTimezone     *time.Location
+	Automation       bool // when false, captures wait in the inbox and nothing generates follow-ups
 }
 
 func WebAPI(cfg Config, routeAdders ...RouteAdder) http.Handler {

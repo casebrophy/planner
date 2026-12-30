@@ -12,6 +12,8 @@ var (
 	Processed  = Status{"processed"}
 	Partial    = Status{"partial"}
 	Failed     = Status{"failed"}
+	Inbox      = Status{"inbox"}
+	Discarded  = Status{"discarded"}
 )
 
 var statuses = map[string]Status{
@@ -20,6 +22,8 @@ var statuses = map[string]Status{
 	Processed.value:  Processed,
 	Partial.value:    Partial,
 	Failed.value:     Failed,
+	Inbox.value:      Inbox,
+	Discarded.value:  Discarded,
 }
 
 func Parse(s string) (Status, error) {

@@ -519,7 +519,7 @@ func (a *app) toolUpdateTask(ctx context.Context, args json.RawMessage) (toolRes
 	}
 
 	// Fire debrief trigger if task was just completed
-	if updated.CompletedAt != nil {
+	if a.debriefBus != nil && updated.CompletedAt != nil {
 		go func() {
 			ct := debriefbus.CompletedTask{
 				ID:                 updated.ID,
@@ -582,7 +582,7 @@ func (a *app) toolCompleteTask(ctx context.Context, args json.RawMessage) (toolR
 	}
 
 	// Fire debrief trigger (best-effort)
-	if updated.CompletedAt != nil {
+	if a.debriefBus != nil && updated.CompletedAt != nil {
 		go func() {
 			ct := debriefbus.CompletedTask{
 				ID:                 updated.ID,
@@ -818,7 +818,7 @@ func (a *app) toolUpdateContext(ctx context.Context, args json.RawMessage) (tool
 	}
 
 	// Fire debrief trigger if context was just closed
-	if input.Status == "closed" {
+	if a.debriefBus != nil && input.Status == "closed" {
 		go func() {
 			cc := debriefbus.ClosedContext{
 				ID:    updated.ID,

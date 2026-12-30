@@ -33,6 +33,7 @@ type app struct {
 	clarificationBus *clarificationbus.Business
 	taskBus          *taskbus.Business
 	threadBus        *threadbus.Business
+	automation       bool
 }
 
 func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
@@ -105,7 +106,7 @@ func (a *app) update(ctx context.Context, r *http.Request) web.Encoder {
 	// If status transitioned to closed, trigger debrief flow
 	if previousStatus != contextbus.Closed && updated.Status == contextbus.Closed {
 		// Lists do not have a debrief flow.
-		if updated.Kind != contextkind.List {
+		if a.automation && updated.Kind != contextkind.List {
 			a.triggerDebriefFlow(ctx, updated)
 		}
 

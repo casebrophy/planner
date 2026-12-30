@@ -63,7 +63,7 @@ func run(log *logger.Logger) error {
 
 	if len(os.Args) < 2 {
 		fmt.Println("Usage: admin <command>")
-		fmt.Println("Commands: migrate, seed, backfill-embeddings, gap-backfill, debrief-dedupe")
+		fmt.Println("Commands: migrate, seed, backfill-embeddings, gap-backfill, debrief-dedupe, archive")
 		return nil
 	}
 
@@ -102,6 +102,13 @@ func run(log *logger.Logger) error {
 			return fmt.Errorf("debrief-dedupe: %w", err)
 		}
 		log.Info(ctx, "admin", "status", "debrief-dedupe complete")
+
+	case "archive":
+		log.Info(ctx, "admin", "status", "archiving tasks and notes")
+		if err := archive(ctx, log, db); err != nil {
+			return fmt.Errorf("archive: %w", err)
+		}
+		log.Info(ctx, "admin", "status", "archive complete")
 
 	default:
 		return fmt.Errorf("unknown command: %s", os.Args[1])
@@ -146,7 +153,7 @@ func backfillEmbeddings(ctx context.Context, log *logger.Logger, db *sqlx.DB) er
 	pageNum := 1
 	for {
 		pg := page.New(pageNum, 100)
-		tasks, err := taskBus.Query(ctx, taskbus.QueryFilter{}, taskbus.DefaultOrderBy, pg)
+		tasks, err := taskBus.Query(ctx, taskbus.QueryFilter{IncludeArchived: true}, taskbus.DefaultOrderBy, pg)
 		if err != nil {
 			return fmt.Errorf("query tasks: %w", err)
 		}
@@ -249,7 +256,7 @@ func backfillEmbeddings(ctx context.Context, log *logger.Logger, db *sqlx.DB) er
 	pageNum = 1
 	for {
 		pg := page.New(pageNum, 100)
-		notes, err := noteBus.Query(ctx, notebus.QueryFilter{}, notebus.DefaultOrderBy, pg)
+		notes, err := noteBus.Query(ctx, notebus.QueryFilter{IncludeArchived: true}, notebus.DefaultOrderBy, pg)
 		if err != nil {
 			return fmt.Errorf("query notes: %w", err)
 		}
@@ -332,5 +339,10 @@ func (s *stubGapAnalyzer) AnalyzeGaps(ctx context.Context, entityContent string,
 
 func debriefdedupe(ctx context.Context, log *logger.Logger, db *sqlx.DB) error {
 	cmd := &commands.DebriefdedupeCMD{}
+	return cmd.Run(ctx, log, db, os.Args[2:])
+}
+
+func archive(ctx context.Context, log *logger.Logger, db *sqlx.DB) error {
+	cmd := &commands.ArchiveCMD{}
 	return cmd.Run(ctx, log, db, os.Args[2:])
 }

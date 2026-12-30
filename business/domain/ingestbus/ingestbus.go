@@ -29,6 +29,7 @@ import (
 	"github.com/casebrophy/planner/business/types/clarificationkind"
 	"github.com/casebrophy/planner/business/types/contextkind"
 	"github.com/casebrophy/planner/business/types/rawinputsource"
+	"github.com/casebrophy/planner/business/types/rawinputstatus"
 	"github.com/casebrophy/planner/business/types/taskenergy"
 	"github.com/casebrophy/planner/business/types/taskpriority"
 	"github.com/casebrophy/planner/business/types/taskstatus"
@@ -93,6 +94,7 @@ type Business struct {
 	tagBus           *tagbus.Business
 	embeddingBus     *embeddingbus.Business
 	gapBus           GapDetector
+	inboxOnly        bool
 }
 
 // NewBusiness creates a new ingestion pipeline orchestrator.
@@ -134,8 +136,29 @@ func (b *Business) WithGapDetector(gap GapDetector) *Business {
 	return b
 }
 
+// WithInboxOnly makes captures wait in the inbox, whole, instead of being
+// queued for extraction and classification.
+func (b *Business) WithInboxOnly() *Business {
+	b.inboxOnly = true
+	return b
+}
+
+// captureStatus is the status new captures start in.
+func (b *Business) captureStatus() *rawinputstatus.Status {
+	status := rawinputstatus.Pending
+	if b.inboxOnly {
+		status = rawinputstatus.Inbox
+	}
+	return &status
+}
+
 // ProcessEmail runs the 10-step ingestion pipeline for an email.
 func (b *Business) ProcessEmail(ctx context.Context, rawContent string) error {
+	if b.inboxOnly {
+		_, err := b.EnqueueEmail(ctx, rawContent)
+		return err
+	}
+
 	// Step 1: Store raw_input
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Email,
@@ -618,9 +641,14 @@ func (b *Business) ProcessText(ctx context.Context, rawContent string) (IngestRe
 // EnqueueEmail stores a raw_input record for an email and returns its ID immediately.
 // The background worker will process it asynchronously.
 func (b *Business) EnqueueEmail(ctx context.Context, rawContent string) (uuid.UUID, error) {
+	if b.inboxOnly {
+		rawContent = readableEmail(rawContent)
+	}
+
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Email,
 		RawContent: rawContent,
+		Status:     b.captureStatus(),
 	})
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("enqueue email: %w", err)
@@ -634,6 +662,7 @@ func (b *Business) EnqueueText(ctx context.Context, rawContent string) (uuid.UUI
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Voice,
 		RawContent: rawContent,
+		Status:     b.captureStatus(),
 	})
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("enqueue text: %w", err)

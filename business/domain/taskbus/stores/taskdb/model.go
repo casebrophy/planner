@@ -35,6 +35,7 @@ type taskDB struct {
 	RecurrenceParentID *uuid.UUID `db:"recurrence_parent_id"`
 	TrackOutcome       bool       `db:"track_outcome"`
 	Unconfirmed        bool       `db:"unconfirmed"`
+	ArchivedAt         *time.Time `db:"archived_at"`
 }
 
 func toDBTask(t taskbus.Task) taskDB {
@@ -61,6 +62,7 @@ func toDBTask(t taskbus.Task) taskDB {
 		RecurrenceParentID: t.RecurrenceParentID,
 		TrackOutcome:       t.TrackOutcome,
 		Unconfirmed:        t.Unconfirmed,
+		ArchivedAt:         t.ArchivedAt,
 	}
 }
 
@@ -88,6 +90,7 @@ func toBusTask(t taskDB) taskbus.Task {
 		RecurrenceParentID: t.RecurrenceParentID,
 		TrackOutcome:       t.TrackOutcome,
 		Unconfirmed:        t.Unconfirmed,
+		ArchivedAt:         t.ArchivedAt,
 	}
 }
 

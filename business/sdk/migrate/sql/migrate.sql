@@ -671,3 +671,17 @@ ALTER TABLE thread_entries DROP CONSTRAINT IF EXISTS thread_entries_subject_type
 ALTER TABLE thread_entries ADD CONSTRAINT thread_entries_subject_type_check CHECK (subject_type IN (
     'task', 'context', 'raw_input'
 ));
+
+-- Version: 1.48
+-- Description: Inbox-first capture and archiving.
+-- raw_inputs gains 'inbox' (captured, waiting for the user) and 'discarded' (deleted from the inbox, recoverable).
+-- Captures still queued for the old pipeline move to the inbox so they are not stranded when the worker is off.
+-- tasks and notes gain archived_at: archived rows are hidden from lists but stay searchable.
+ALTER TABLE raw_inputs DROP CONSTRAINT IF EXISTS raw_inputs_status_check;
+ALTER TABLE raw_inputs ADD CONSTRAINT raw_inputs_status_check CHECK (status IN ('pending', 'processing', 'processed', 'partial', 'failed', 'inbox', 'discarded'));
+
+UPDATE raw_inputs SET status = 'inbox'
+WHERE status IN ('pending', 'processing') AND source_type IN ('voice', 'manual', 'email') AND skip_classify = FALSE;
+
+ALTER TABLE tasks ADD COLUMN archived_at TIMESTAMPTZ NULL;
+ALTER TABLE notes ADD COLUMN archived_at TIMESTAMPTZ NULL;

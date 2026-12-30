@@ -18,6 +18,7 @@ type noteDB struct {
 	CreatedAt   time.Time  `db:"created_at"`
 	UpdatedAt   time.Time  `db:"updated_at"`
 	Unconfirmed bool       `db:"unconfirmed"`
+	ArchivedAt  *time.Time `db:"archived_at"`
 }
 
 func toDBNote(n notebus.Note) noteDB {
@@ -31,6 +32,7 @@ func toDBNote(n notebus.Note) noteDB {
 		CreatedAt:   n.CreatedAt,
 		UpdatedAt:   n.UpdatedAt,
 		Unconfirmed: n.Unconfirmed,
+		ArchivedAt:  n.ArchivedAt,
 	}
 }
 
@@ -45,6 +47,7 @@ func toBusNote(n noteDB) notebus.Note {
 		CreatedAt:   n.CreatedAt,
 		UpdatedAt:   n.UpdatedAt,
 		Unconfirmed: n.Unconfirmed,
+		ArchivedAt:  n.ArchivedAt,
 	}
 }
 

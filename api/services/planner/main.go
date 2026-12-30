@@ -124,6 +124,9 @@ func run(log *logger.Logger) error {
 		Sidecar struct {
 			URL string
 		}
+		Features struct {
+			Automation bool `conf:"default:false"`
+		}
 		Ollama struct {
 			URL        string
 			Model      string        `conf:"default:qwen3.5:0.8b"`
@@ -252,7 +255,13 @@ func run(log *logger.Logger) error {
 	clarBusGap := clarificationbus.NewBusiness(log, clarStoreGap)
 	gapBus := knowledgegapbus.New(log, clarBusGap, embBus, &extractorGapAdapter{ext: ext}, knowledgegapbus.Config{})
 	igBus.WithEmbedder(embBus)
-	igBus.WithGapDetector(gapBus)
+	if cfg.Features.Automation {
+		igBus.WithGapDetector(gapBus)
+	} else {
+		gapBus = nil
+		igBus.WithInboxOnly()
+	}
+	log.Info(ctx, "startup", "automation_enabled", cfg.Features.Automation)
 
 	muxCfg := mux.Config{
 		Log:              log,
@@ -270,6 +279,7 @@ func run(log *logger.Logger) error {
 		EmbeddingBus:     embBus,
 		KnowledgeGapBus:  gapBus,
 		UserTimezone:     userTZ,
+		Automation:       cfg.Features.Automation,
 	}
 
 	handler := mux.WebAPI(muxCfg,
@@ -346,14 +356,17 @@ func run(log *logger.Logger) error {
 	jobCtx, jobCancel := context.WithCancel(ctx)
 	defer jobCancel()
 
-	bgJobs := []jobs.Job{
-		jobs.InactivityJob{Log: log, Checker: inactBus},
-		jobs.UnsnoozeJob{Log: log, Bus: clarBus},
-		jobs.RawInputRecoveryJob{Log: log, Bus: riBus},
-		jobs.WeeklyReviewJob{Log: log, TaskBus: taskBus, DebriefBus: debriefBus},
-		worker.NewIngestWorker(log, riBus, igBus),
+	var bgJobs []jobs.Job
+	if cfg.Features.Automation {
+		bgJobs = append(bgJobs,
+			jobs.InactivityJob{Log: log, Checker: inactBus},
+			jobs.UnsnoozeJob{Log: log, Bus: clarBus},
+			jobs.RawInputRecoveryJob{Log: log, Bus: riBus},
+			jobs.WeeklyReviewJob{Log: log, TaskBus: taskBus, DebriefBus: debriefBus},
+			worker.NewIngestWorker(log, riBus, igBus),
+		)
 	}
-	if cfg.DailyPlan.Enabled {
+	if cfg.Features.Automation && cfg.DailyPlan.Enabled {
 		gen := generator.NewGenerator(cli)
 		bgJobs = append(bgJobs, jobs.DailyPlanJob{
 			Log:       log,

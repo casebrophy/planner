@@ -17,4 +17,6 @@ type QueryFilter struct {
 	EndDueDate      *time.Time
 	ExcludeStatuses []taskstatus.Status
 	HasRecurrence   *bool
+	Search          *string
+	IncludeArchived bool
 }

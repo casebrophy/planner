@@ -32,7 +32,7 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	threadStore := threaddb.NewStore(cfg.Log, cfg.DB)
 	threadBus := threadbus.NewBusiness(cfg.Log, threadStore)
 
-	hdl := &app{log: cfg.Log, contextBus: bus, clarificationBus: clarBus, taskBus: tskBus, threadBus: threadBus}
+	hdl := &app{log: cfg.Log, contextBus: bus, clarificationBus: clarBus, taskBus: tskBus, threadBus: threadBus, automation: cfg.Automation}
 	authen := mid.Auth(cfg.APIKey)
 
 	a.Handle(http.MethodGet, "/api/v1/contexts", hdl.queryAll, authen)

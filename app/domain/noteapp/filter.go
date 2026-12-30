@@ -1,7 +1,9 @@
 package noteapp
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -33,6 +35,14 @@ func parseFilter(r *http.Request) (notebus.QueryFilter, error) {
 
 	if v := r.URL.Query().Get("search"); v != "" {
 		filter.Search = &v
+	}
+
+	if v := r.URL.Query().Get("include_archived"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return notebus.QueryFilter{}, fmt.Errorf("invalid include_archived value %q: %w", v, err)
+		}
+		filter.IncludeArchived = b
 	}
 
 	return filter, nil

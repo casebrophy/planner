@@ -23,4 +23,7 @@ func applyFilter(filter notebus.QueryFilter, data map[string]any, buf *bytes.Buf
 		buf.WriteString(" AND content ILIKE :search")
 		data["search"] = "%" + *filter.Search + "%"
 	}
+	if !filter.IncludeArchived {
+		buf.WriteString(" AND archived_at IS NULL")
+	}
 }

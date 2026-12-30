@@ -139,6 +139,13 @@ func (b *Business) Update(ctx context.Context, task Task, ut UpdateTask) (Task, 
 	if ut.Unconfirmed != nil {
 		task.Unconfirmed = *ut.Unconfirmed
 	}
+	if ut.Archived != nil {
+		task.ArchivedAt = nil
+		if *ut.Archived {
+			now := time.Now()
+			task.ArchivedAt = &now
+		}
+	}
 
 	task.UpdatedAt = time.Now()
 

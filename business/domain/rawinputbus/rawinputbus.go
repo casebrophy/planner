@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 
 	"github.com/casebrophy/planner/business/sdk/order"
 	"github.com/casebrophy/planner/business/sdk/page"
@@ -24,6 +25,8 @@ type Storer interface {
 	ResetForReprocess(ctx context.Context, id uuid.UUID) (RawInput, error)
 	ResetForReingest(ctx context.Context, id uuid.UUID) (RawInput, error)
 	UpdateSourceEntity(ctx context.Context, id uuid.UUID, entityID uuid.UUID, entityKind string) error
+	Transition(ctx context.Context, id uuid.UUID, from rawinputstatus.Status, to rawinputstatus.Status) (RawInput, error)
+	FileWithTx(ctx context.Context, tx sqlx.ExtContext, id uuid.UUID, to rawinputstatus.Status, entityID uuid.UUID, entityKind string) (RawInput, error)
 }
 
 type Business struct {
@@ -265,4 +268,38 @@ func (b *Business) UpdateSourceEntity(ctx context.Context, id uuid.UUID, entityI
 		return fmt.Errorf("update source entity[%s]: %w", id, err)
 	}
 	return nil
+}
+
+// FileWithTx records that an inbox item was turned into an entity. The item leaves
+// the inbox unless keep is true, which is for captures that hold more than one thing.
+// Returns sqldb.ErrDBNotFound if the item is not in the inbox, so the same capture
+// can't be filed twice.
+func (b *Business) FileWithTx(ctx context.Context, tx sqlx.ExtContext, id uuid.UUID, entityID uuid.UUID, entityKind string, keep bool) (RawInput, error) {
+	to := rawinputstatus.Processed
+	if keep {
+		to = rawinputstatus.Inbox
+	}
+	ri, err := b.storer.FileWithTx(ctx, tx, id, to, entityID, entityKind)
+	if err != nil {
+		return RawInput{}, fmt.Errorf("file with tx[%s]: %w", id, err)
+	}
+	return ri, nil
+}
+
+// Discard removes an item from the inbox. The row is kept so it can be restored.
+func (b *Business) Discard(ctx context.Context, id uuid.UUID) (RawInput, error) {
+	ri, err := b.storer.Transition(ctx, id, rawinputstatus.Inbox, rawinputstatus.Discarded)
+	if err != nil {
+		return RawInput{}, fmt.Errorf("discard[%s]: %w", id, err)
+	}
+	return ri, nil
+}
+
+// Restore puts a discarded item back in the inbox.
+func (b *Business) Restore(ctx context.Context, id uuid.UUID) (RawInput, error) {
+	ri, err := b.storer.Transition(ctx, id, rawinputstatus.Discarded, rawinputstatus.Inbox)
+	if err != nil {
+		return RawInput{}, fmt.Errorf("restore[%s]: %w", id, err)
+	}
+	return ri, nil
 }

@@ -33,6 +33,7 @@ type Task struct {
 	RecurrenceRule     *string
 	RecurrenceParentID *uuid.UUID
 	TrackOutcome       bool
+	ArchivedAt         *time.Time
 }
 
 type NewTask struct {
@@ -67,4 +68,5 @@ type UpdateTask struct {
 	RecurrenceRule     *string
 	TrackOutcome       *bool
 	Unconfirmed        *bool
+	Archived           *bool
 }

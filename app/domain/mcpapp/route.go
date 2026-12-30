@@ -74,7 +74,10 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	alStore := activitylogdb.NewStore(cfg.Log, cfg.DB)
 	alBus := activitylogbus.NewBusiness(cfg.Log, alStore)
 
-	dbBus := debriefbus.NewBusiness(cfg.Log, clBus, thBus)
+	var dbBus *debriefbus.Business
+	if cfg.Automation {
+		dbBus = debriefbus.NewBusiness(cfg.Log, clBus, thBus)
+	}
 
 	ext := extractor.NewClaudeCodeExtractor(cfg.ClaudeCLI)
 

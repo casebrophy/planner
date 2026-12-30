@@ -35,8 +35,9 @@ type Test struct {
 }
 
 // New creates a new Test with a live Docker Postgres database and
-// a full HTTP handler stack using the TestAPIKey for authentication.
-func New(t *testing.T, testName string) *Test {
+// a full HTTP handler stack using the TestAPIKey for authentication. Automation
+// is on unless an option turns it off.
+func New(t *testing.T, testName string, opts ...func(*mux.Config)) *Test {
 	t.Helper()
 
 	db := dbtest.New(t, testName)
@@ -45,6 +46,11 @@ func New(t *testing.T, testName string) *Test {
 		Log:    db.Log,
 		DB:     db.DB,
 		APIKey: TestAPIKey,
+
+		Automation: true,
+	}
+	for _, opt := range opts {
+		opt(&cfg)
 	}
 
 	handler := mux.WebAPI(cfg,

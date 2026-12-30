@@ -57,6 +57,10 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	ext := extractor.NewClaudeCodeExtractor(cfg.ClaudeCLI)
 	igBus := ingestbus.NewBusiness(cfg.Log, riBus, emBus, tBus, cBus, clBus, eBus, ext, nBus, tgBus)
 
+	if !cfg.Automation {
+		igBus.WithInboxOnly()
+	}
+
 	hdl := &app{ingestBus: igBus}
 	authen := mid.Auth(cfg.APIKey)
 

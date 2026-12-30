@@ -19,6 +19,7 @@ type Note struct {
 	Unconfirmed bool    `json:"unconfirmed"`
 	CreatedAt   string  `json:"createdAt"`
 	UpdatedAt   string  `json:"updatedAt"`
+	ArchivedAt  *string `json:"archivedAt,omitempty"`
 }
 
 func (n Note) Encode() ([]byte, string, error) {
@@ -38,6 +39,7 @@ type UpdateNote struct {
 	TaskID    *string `json:"taskId"`
 	Content   *string `json:"content"`
 	Source    *string `json:"source"`
+	Archived  *bool   `json:"archived,omitempty"`
 }
 
 func ToAppNote(n notebus.Note) Note {
@@ -62,6 +64,10 @@ func ToAppNote(n notebus.Note) Note {
 		an.RawInputID = &s
 	}
 	an.Unconfirmed = n.Unconfirmed
+	if n.ArchivedAt != nil {
+		s := n.ArchivedAt.Format("2006-01-02T15:04:05Z07:00")
+		an.ArchivedAt = &s
+	}
 
 	return an
 }
@@ -120,6 +126,7 @@ func toBusUpdateNote(un UpdateNote) (notebus.UpdateNote, error) {
 
 	bun.Content = un.Content
 	bun.Source = un.Source
+	bun.Archived = un.Archived
 
 	return bun, nil
 }

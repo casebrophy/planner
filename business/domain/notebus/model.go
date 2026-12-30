@@ -16,6 +16,7 @@ type Note struct {
 	Unconfirmed bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ArchivedAt  *time.Time
 }
 
 type NewNote struct {
@@ -34,4 +35,5 @@ type UpdateNote struct {
 	Source      *string
 	RawInputID  *uuid.UUID
 	Unconfirmed *bool
+	Archived    *bool
 }

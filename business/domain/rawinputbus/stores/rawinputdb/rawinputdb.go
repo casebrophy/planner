@@ -12,6 +12,7 @@ import (
 	"github.com/casebrophy/planner/business/sdk/order"
 	"github.com/casebrophy/planner/business/sdk/page"
 	"github.com/casebrophy/planner/business/sdk/sqldb"
+	"github.com/casebrophy/planner/business/types/rawinputstatus"
 	"github.com/casebrophy/planner/foundation/logger"
 )
 
@@ -197,4 +198,54 @@ func (s *Store) UpdateSourceEntity(ctx context.Context, id uuid.UUID, entityID u
 		return fmt.Errorf("namedexeccontext: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) Transition(ctx context.Context, id uuid.UUID, from rawinputstatus.Status, to rawinputstatus.Status) (rawinputbus.RawInput, error) {
+	data := struct {
+		ID   uuid.UUID `db:"raw_input_id"`
+		From string    `db:"from_status"`
+		To   string    `db:"to_status"`
+	}{
+		ID:   id,
+		From: from.String(),
+		To:   to.String(),
+	}
+
+	const q = `
+	UPDATE raw_inputs
+	SET status = :to_status
+	WHERE raw_input_id = :raw_input_id AND status = :from_status
+	RETURNING raw_input_id, source_type, status, raw_content, processed_at, error, retry_count, next_retry_at, max_retries, result, created_at, user_correction, source_entity_id, source_entity_kind, skip_classify, reingest_mode`
+
+	var ri rawInputDB
+	if err := sqldb.NamedQueryStruct(ctx, s.log, s.db, q, data, &ri); err != nil {
+		return rawinputbus.RawInput{}, fmt.Errorf("namedquerystruct: %w", err)
+	}
+	return toBusRawInput(ri), nil
+}
+
+func (s *Store) FileWithTx(ctx context.Context, tx sqlx.ExtContext, id uuid.UUID, to rawinputstatus.Status, entityID uuid.UUID, entityKind string) (rawinputbus.RawInput, error) {
+	data := struct {
+		ID               uuid.UUID `db:"raw_input_id"`
+		To               string    `db:"to_status"`
+		SourceEntityID   uuid.UUID `db:"source_entity_id"`
+		SourceEntityKind string    `db:"source_entity_kind"`
+	}{
+		ID:               id,
+		To:               to.String(),
+		SourceEntityID:   entityID,
+		SourceEntityKind: entityKind,
+	}
+
+	const q = `
+	UPDATE raw_inputs
+	SET status = :to_status, processed_at = NOW(), source_entity_id = :source_entity_id, source_entity_kind = :source_entity_kind
+	WHERE raw_input_id = :raw_input_id AND status = 'inbox'
+	RETURNING raw_input_id, source_type, status, raw_content, processed_at, error, retry_count, next_retry_at, max_retries, result, created_at, user_correction, source_entity_id, source_entity_kind, skip_classify, reingest_mode`
+
+	var ri rawInputDB
+	if err := sqldb.NamedQueryStruct(ctx, s.log, tx, q, data, &ri); err != nil {
+		return rawinputbus.RawInput{}, fmt.Errorf("namedquerystruct: %w", err)
+	}
+	return toBusRawInput(ri), nil
 }
