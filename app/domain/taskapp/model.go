@@ -64,13 +64,13 @@ func (t Task) CompletionInfo() (mid.CompletionDetail, bool) {
 }
 
 type NewTask struct {
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	ContextID   *string `json:"contextId"`
-	RawInputID  *string `json:"rawInputId"`
-	Priority    string  `json:"priority"`
-	Energy      string  `json:"energy"`
-	DurationMin *int    `json:"durationMin"`
+	Title          string  `json:"title"`
+	Description    string  `json:"description"`
+	ContextID      *string `json:"contextId"`
+	RawInputID     *string `json:"rawInputId"`
+	Priority       string  `json:"priority"`
+	Energy         string  `json:"energy"`
+	DurationMin    *int    `json:"durationMin"`
 	DueDate        *string `json:"dueDate"`
 	RecurrenceRule *string `json:"recurrenceRule"`
 }

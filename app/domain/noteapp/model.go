@@ -10,15 +10,15 @@ import (
 )
 
 type Note struct {
-	ID         string  `json:"id"`
-	ContextID  *string `json:"contextId,omitempty"`
-	TaskID     *string `json:"taskId,omitempty"`
-	Content    string  `json:"content"`
-	Source     string  `json:"source"`
+	ID          string  `json:"id"`
+	ContextID   *string `json:"contextId,omitempty"`
+	TaskID      *string `json:"taskId,omitempty"`
+	Content     string  `json:"content"`
+	Source      string  `json:"source"`
 	RawInputID  *string `json:"rawInputId,omitempty"`
 	Unconfirmed bool    `json:"unconfirmed"`
 	CreatedAt   string  `json:"createdAt"`
-	UpdatedAt  string  `json:"updatedAt"`
+	UpdatedAt   string  `json:"updatedAt"`
 }
 
 func (n Note) Encode() ([]byte, string, error) {

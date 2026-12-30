@@ -14,10 +14,10 @@ import (
 	"github.com/casebrophy/planner/business/domain/activitylogbus"
 	"github.com/casebrophy/planner/business/domain/clarificationbus"
 	"github.com/casebrophy/planner/business/domain/contextbus"
-	"github.com/casebrophy/planner/business/domain/embeddingbus"
 	"github.com/casebrophy/planner/business/domain/dailyplanbus"
 	"github.com/casebrophy/planner/business/domain/debriefbus"
 	"github.com/casebrophy/planner/business/domain/emailbus"
+	"github.com/casebrophy/planner/business/domain/embeddingbus"
 	"github.com/casebrophy/planner/business/domain/eventbus"
 	"github.com/casebrophy/planner/business/domain/ingestbus/extractor"
 	"github.com/casebrophy/planner/business/domain/notebus"
@@ -29,8 +29,8 @@ import (
 	"github.com/casebrophy/planner/business/sdk/page"
 	"github.com/casebrophy/planner/business/sdk/sqldb"
 	"github.com/casebrophy/planner/business/types/clarificationkind"
-	"github.com/casebrophy/planner/business/types/contextkind"
 	"github.com/casebrophy/planner/business/types/clarificationstatus"
+	"github.com/casebrophy/planner/business/types/contextkind"
 	"github.com/casebrophy/planner/business/types/observationkind"
 	"github.com/casebrophy/planner/business/types/taskenergy"
 	"github.com/casebrophy/planner/business/types/taskpriority"
@@ -435,13 +435,13 @@ func (a *app) toolGetTask(ctx context.Context, args json.RawMessage) (toolResult
 
 func (a *app) toolUpdateTask(ctx context.Context, args json.RawMessage) (toolResult, error) {
 	var input struct {
-		TaskID      string `json:"task_id"`
-		Title       string `json:"title"`
-		Description string `json:"description"`
-		Status      string `json:"status"`
-		Priority    string `json:"priority"`
-		Energy      string `json:"energy"`
-		DueDate     string `json:"due_date"`
+		TaskID         string `json:"task_id"`
+		Title          string `json:"title"`
+		Description    string `json:"description"`
+		Status         string `json:"status"`
+		Priority       string `json:"priority"`
+		Energy         string `json:"energy"`
+		DueDate        string `json:"due_date"`
 		DurationMin    *int   `json:"duration_min"`
 		ContextID      string `json:"context_id"`
 		RecurrenceRule string `json:"recurrence_rule"`
@@ -1439,11 +1439,11 @@ func (a *app) toolCreateEvent(ctx context.Context, args json.RawMessage) (toolRe
 	}
 
 	return textResult(map[string]any{
-		"id":       event.ID.String(),
-		"title":    event.Title,
+		"id":        event.ID.String(),
+		"title":     event.Title,
 		"starts_at": event.StartsAt.Format(time.RFC3339),
 		"ends_at":   event.EndsAt.Format(time.RFC3339),
-		"message":  fmt.Sprintf("Created event: %s (%s)", event.Title, event.ID.String()),
+		"message":   fmt.Sprintf("Created event: %s (%s)", event.Title, event.ID.String()),
 	})
 }
 
@@ -1562,14 +1562,14 @@ func (a *app) toolGetEvent(ctx context.Context, args json.RawMessage) (toolResul
 	}
 
 	result := map[string]any{
-		"id":           event.ID.String(),
-		"title":        event.Title,
-		"description":  event.Description,
-		"starts_at":    event.StartsAt.Format(time.RFC3339),
-		"ends_at":      event.EndsAt.Format(time.RFC3339),
-		"all_day":      event.AllDay,
-		"created_at":   event.CreatedAt.Format(time.RFC3339),
-		"updated_at":   event.UpdatedAt.Format(time.RFC3339),
+		"id":          event.ID.String(),
+		"title":       event.Title,
+		"description": event.Description,
+		"starts_at":   event.StartsAt.Format(time.RFC3339),
+		"ends_at":     event.EndsAt.Format(time.RFC3339),
+		"all_day":     event.AllDay,
+		"created_at":  event.CreatedAt.Format(time.RFC3339),
+		"updated_at":  event.UpdatedAt.Format(time.RFC3339),
 	}
 
 	if event.Location != nil {
@@ -1655,11 +1655,11 @@ func (a *app) toolUpdateEvent(ctx context.Context, args json.RawMessage) (toolRe
 	}
 
 	return textResult(map[string]any{
-		"id":         updated.ID.String(),
-		"title":      updated.Title,
-		"starts_at":  updated.StartsAt.Format(time.RFC3339),
-		"ends_at":    updated.EndsAt.Format(time.RFC3339),
-		"message":    fmt.Sprintf("Updated event: %s", updated.Title),
+		"id":        updated.ID.String(),
+		"title":     updated.Title,
+		"starts_at": updated.StartsAt.Format(time.RFC3339),
+		"ends_at":   updated.EndsAt.Format(time.RFC3339),
+		"message":   fmt.Sprintf("Updated event: %s", updated.Title),
 	})
 }
 
@@ -2356,8 +2356,8 @@ func (a *app) toolSearchNotes(ctx context.Context, args json.RawMessage) (toolRe
 		ID        string   `json:"id"`
 		Content   string   `json:"content"`
 		Source    string   `json:"source"`
-		Tags     []string `json:"tags,omitempty"`
-		CreatedAt string  `json:"created_at"`
+		Tags      []string `json:"tags,omitempty"`
+		CreatedAt string   `json:"created_at"`
 	}
 
 	results := make([]noteResult, len(notes))
@@ -2371,7 +2371,7 @@ func (a *app) toolSearchNotes(ctx context.Context, args json.RawMessage) (toolRe
 			ID:        n.ID.String(),
 			Content:   n.Content,
 			Source:    n.Source,
-			Tags:     tagNames,
+			Tags:      tagNames,
 			CreatedAt: n.CreatedAt.Format(time.RFC3339),
 		}
 	}
@@ -2423,8 +2423,8 @@ func (a *app) toolListNotesByTag(ctx context.Context, args json.RawMessage) (too
 		ID        string   `json:"id"`
 		Content   string   `json:"content"`
 		Source    string   `json:"source"`
-		Tags     []string `json:"tags,omitempty"`
-		CreatedAt string  `json:"created_at"`
+		Tags      []string `json:"tags,omitempty"`
+		CreatedAt string   `json:"created_at"`
 	}
 
 	results := make([]noteResult, 0, len(noteIDs))
@@ -2442,7 +2442,7 @@ func (a *app) toolListNotesByTag(ctx context.Context, args json.RawMessage) (too
 			ID:        note.ID.String(),
 			Content:   note.Content,
 			Source:    note.Source,
-			Tags:     tagNames,
+			Tags:      tagNames,
 			CreatedAt: note.CreatedAt.Format(time.RFC3339),
 		})
 	}

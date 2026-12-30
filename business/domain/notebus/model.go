@@ -7,11 +7,11 @@ import (
 )
 
 type Note struct {
-	ID         uuid.UUID
-	ContextID  *uuid.UUID
-	TaskID     *uuid.UUID
-	Content    string
-	Source     string
+	ID          uuid.UUID
+	ContextID   *uuid.UUID
+	TaskID      *uuid.UUID
+	Content     string
+	Source      string
 	RawInputID  *uuid.UUID
 	Unconfirmed bool
 	CreatedAt   time.Time
@@ -19,8 +19,8 @@ type Note struct {
 }
 
 type NewNote struct {
-	ContextID  *uuid.UUID
-	TaskID     *uuid.UUID
+	ContextID   *uuid.UUID
+	TaskID      *uuid.UUID
 	Content     string
 	Source      string
 	RawInputID  *uuid.UUID
@@ -28,10 +28,10 @@ type NewNote struct {
 }
 
 type UpdateNote struct {
-	ContextID  *uuid.UUID
-	TaskID     *uuid.UUID
-	Content    *string
-	Source     *string
-	RawInputID *uuid.UUID
+	ContextID   *uuid.UUID
+	TaskID      *uuid.UUID
+	Content     *string
+	Source      *string
+	RawInputID  *uuid.UUID
 	Unconfirmed *bool
 }

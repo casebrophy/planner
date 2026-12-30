@@ -8,14 +8,14 @@ import (
 )
 
 type RawInput struct {
-	ID          string  `json:"id"`
-	SourceType  string  `json:"sourceType"`
-	Status      string  `json:"status"`
-	RawContent  string  `json:"rawContent"`
-	ProcessedAt *string `json:"processedAt,omitempty"`
-	Error       *string `json:"error,omitempty"`
-	RetryCount  int     `json:"retryCount"`
-	NextRetryAt *string `json:"nextRetryAt,omitempty"`
+	ID          string          `json:"id"`
+	SourceType  string          `json:"sourceType"`
+	Status      string          `json:"status"`
+	RawContent  string          `json:"rawContent"`
+	ProcessedAt *string         `json:"processedAt,omitempty"`
+	Error       *string         `json:"error,omitempty"`
+	RetryCount  int             `json:"retryCount"`
+	NextRetryAt *string         `json:"nextRetryAt,omitempty"`
 	MaxRetries  int             `json:"maxRetries"`
 	Result      json.RawMessage `json:"result,omitempty"`
 	CreatedAt   string          `json:"createdAt"`

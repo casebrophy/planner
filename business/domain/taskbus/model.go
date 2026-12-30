@@ -3,11 +3,11 @@ package taskbus
 import (
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/casebrophy/planner/business/types/debriefstatus"
 	"github.com/casebrophy/planner/business/types/taskenergy"
 	"github.com/casebrophy/planner/business/types/taskpriority"
 	"github.com/casebrophy/planner/business/types/taskstatus"
+	"github.com/google/uuid"
 )
 
 type Task struct {
@@ -36,13 +36,13 @@ type Task struct {
 }
 
 type NewTask struct {
-	Title       string
-	Description string
-	ContextID   *uuid.UUID
-	RawInputID  *uuid.UUID
-	Status      taskstatus.Status
-	Priority    taskpriority.Priority
-	Energy      taskenergy.Energy
+	Title          string
+	Description    string
+	ContextID      *uuid.UUID
+	RawInputID     *uuid.UUID
+	Status         taskstatus.Status
+	Priority       taskpriority.Priority
+	Energy         taskenergy.Energy
 	DurationMin    *int
 	DueDate        *time.Time
 	RecurrenceRule *string

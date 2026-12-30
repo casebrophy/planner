@@ -21,21 +21,21 @@ type RouteAdder interface {
 }
 
 type Config struct {
-	Log           *logger.Logger
-	DB            *sqlx.DB
-	APIKey        string
-	ClaudeCLI     *claudecli.Client
-	CORSOrigins   []string
-	SidecarURL    string
+	Log              *logger.Logger
+	DB               *sqlx.DB
+	APIKey           string
+	ClaudeCLI        *claudecli.Client
+	CORSOrigins      []string
+	SidecarURL       string
 	OllamaURL        string
 	OllamaModel      string
 	OllamaEmbedModel string
 	OllamaEnabled    bool
 	OllamaClient     *ollamaclient.Client // nil when Ollama disabled
-	Extractor     extractor.Extractor // nil when AI extraction is disabled
-	EmbeddingBus    *embeddingbus.Business
-	KnowledgeGapBus *knowledgegapbus.Business
-	UserTimezone    *time.Location
+	Extractor        extractor.Extractor  // nil when AI extraction is disabled
+	EmbeddingBus     *embeddingbus.Business
+	KnowledgeGapBus  *knowledgegapbus.Business
+	UserTimezone     *time.Location
 }
 
 func WebAPI(cfg Config, routeAdders ...RouteAdder) http.Handler {
