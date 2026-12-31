@@ -49,6 +49,13 @@ frontend-serve:
 frontend-test:
 	$(NPM) test
 
+# Browser tests. Needs the database (make db-up) and ffmpeg. One file: ARGS=inbox
+frontend-e2e:
+	$(NPM) run e2e -- $(ARGS)
+
+frontend-e2e-install:
+	cd api/services/frontend/web && npx playwright install chromium
+
 frontend-lint:
 	$(NPM) run lint
 
@@ -202,6 +209,8 @@ help:
 	@echo "  make frontend-build - Build frontend"
 	@echo "  make frontend-serve - Build and serve frontend via Go SPA server"
 	@echo "  make frontend-test  - Run frontend tests"
+	@echo "  make frontend-e2e   - Run browser tests (needs db-up and ffmpeg)"
+	@echo "  make frontend-e2e-install - Download the browser for them"
 	@echo "  make frontend-lint  - Lint frontend"
 	@echo "  make npm ARGS=...   - Run any npm command in frontend dir"
 	@echo "  make test           - Run tests"

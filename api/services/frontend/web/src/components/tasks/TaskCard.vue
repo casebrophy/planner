@@ -69,6 +69,7 @@ async function selectStatus(status: string) {
 
 <template>
   <div
+    data-testid="task-card"
     class="bg-gray-900 border border-gray-800 rounded-lg p-4 hover:border-gray-700 cursor-pointer transition-colors"
     @click="emit('click', task.id)"
   >
