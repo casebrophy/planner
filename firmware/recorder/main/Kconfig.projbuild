@@ -1,0 +1,82 @@
+menu "Voice recorder"
+
+    comment "Defaults are for the Seeed Studio XIAO ESP32S3 Sense"
+
+    config RECORDER_BUTTON_GPIO
+        int "Push button to ground"
+        range 0 21
+        default 1
+        help
+            Must be an RTC GPIO (0 to 21) to wake from deep sleep.
+            Avoid the strapping pins 0 and 3. GPIO1 is pad D0 on the XIAO.
+
+    config RECORDER_LED_GPIO
+        int "Status LED"
+        range -1 48
+        default 2
+        help
+            -1 for none. GPIO2 is pad D1 on the XIAO. The XIAO's own user LED is
+            GPIO21, which is also the SD card's chip select, so it cannot be used.
+
+    config RECORDER_LED_ACTIVE_LOW
+        bool "LED lights when the pin is low"
+        default n
+
+    config RECORDER_MIC_CLK_GPIO
+        int "PDM microphone clock"
+        default 42
+
+    config RECORDER_MIC_DATA_GPIO
+        int "PDM microphone data"
+        default 41
+
+    config RECORDER_MIC_RIGHT_SLOT
+        bool "Microphone is on the right PDM slot"
+        default n
+        help
+            Try this if recordings from another board are silent.
+
+    config RECORDER_MIC_GAIN
+        int "Microphone gain"
+        range 1 32
+        default 4
+
+    config RECORDER_SD_CS_GPIO
+        int "SD card CS"
+        default 21
+
+    config RECORDER_SD_SCK_GPIO
+        int "SD card SCK"
+        default 7
+
+    config RECORDER_SD_MISO_GPIO
+        int "SD card MISO"
+        default 8
+
+    config RECORDER_SD_MOSI_GPIO
+        int "SD card MOSI"
+        default 9
+
+    config RECORDER_MAX_MINUTES
+        int "Maximum recording length, if config.txt does not say"
+        range 1 100
+        default 30
+
+    config RECORDER_BUFFER_KB
+        int "Audio buffer between microphone and card (KB)"
+        range 16 160
+        default 64
+        help
+            32 KB holds one second.
+
+    config RECORDER_IDLE_SECONDS
+        int "Seconds awake with nothing to do before deep sleep"
+        range 1 600
+        default 5
+
+    config RECORDER_RETRY_MAX_MINUTES
+        int "Longest wait between upload attempts"
+        range 1 1440
+        default 30
+
+endmenu
