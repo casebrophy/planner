@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
 import RecordingPlayer from '@/components/shared/RecordingPlayer.vue'
-import type { RawInput, FileRequest } from '@/types/rawinput'
+import InboxSuggestion from '@/components/inbox/InboxSuggestion.vue'
+import { dueDateToIso } from '@/helpers/dueDate'
+import type { RawInput, FileRequest, AcceptItem } from '@/types/rawinput'
 
 const props = defineProps<{
   item: RawInput
@@ -11,6 +13,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   file: [data: FileRequest]
+  accept: [items: AcceptItem[]]
+  suggest: []
   update: [content: string]
   transcribe: []
   discard: []
@@ -24,6 +28,12 @@ const description = ref('')
 const dueDate = ref('')
 const content = ref('')
 const keep = ref(false)
+
+// The server's reading of the text, when it has one.
+const suggestion = computed(() => (props.item.rawContent ? props.item.suggestion : undefined))
+const suggestionShown = computed(
+  () => suggestion.value?.status === 'done' && suggestion.value.items.length > 0,
+)
 
 const timeLabel = computed(() =>
   formatDistanceToNow(new Date(props.item.createdAt), { addSuffix: true })
@@ -72,7 +82,7 @@ function submit() {
       title: title.value.trim(),
       description: description.value.trim(),
       // A date without a time is due at the end of that day.
-      dueDate: dueDate.value ? new Date(`${dueDate.value}T23:59`).toISOString() : undefined,
+      dueDate: dueDateToIso(dueDate.value),
       keep: keep.value,
     })
   } else {
@@ -121,12 +131,23 @@ function submit() {
       {{ sourceLabel }} · {{ timeLabel }}
     </p>
 
+    <InboxSuggestion
+      v-if="suggestion && (suggestion.status !== 'done' || suggestion.items.length > 0)"
+      v-show="!mode || suggestion.status !== 'done'"
+      :suggestion="suggestion"
+      :busy="busy"
+      class="mt-4"
+      @accept="emit('accept', $event)"
+      @suggest="emit('suggest')"
+    />
+
     <div
       v-if="!mode"
       class="mt-3 flex flex-wrap gap-2"
     >
       <button
-        class="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors disabled:opacity-40"
+        class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors disabled:opacity-40"
+        :class="suggestionShown ? 'text-gray-300 bg-gray-800 hover:bg-gray-700 border border-gray-700' : 'text-white bg-blue-600 hover:bg-blue-500'"
         :disabled="busy"
         @click="open('task')"
       >

@@ -706,3 +706,18 @@ CREATE TABLE recordings (
 );
 
 CREATE INDEX idx_recordings_pending ON recordings(created_at) WHERE status = 'pending';
+
+-- Version: 1.50
+-- Description: Suggestions for sorting the inbox.
+-- One row per inbox item that has been read. source_text is the text that was read: when it
+-- no longer matches raw_inputs.raw_content the item is read again.
+CREATE TABLE suggestions (
+    raw_input_id    UUID        PRIMARY KEY REFERENCES raw_inputs(raw_input_id) ON DELETE CASCADE,
+    status          TEXT        NOT NULL CHECK (status IN ('pending', 'done', 'failed')),
+    source_text     TEXT        NOT NULL,
+    items           JSONB       NOT NULL DEFAULT '[]',
+    attempts        INT         NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NULL,
+    created_at      TIMESTAMPTZ NOT NULL,
+    updated_at      TIMESTAMPTZ NOT NULL
+);

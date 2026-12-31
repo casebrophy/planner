@@ -35,6 +35,9 @@ var (
 
 	// Bank account: keyword-preceded 6–17 digits.
 	reBankAccount = regexp.MustCompile(`(?i)(?:account(?:\s+(?:number|no|#))?|acct\.?)[:\s#]*\d{6,17}\b`)
+
+	// The digits that a keyword-preceded match ends with.
+	reLabelDigits = regexp.MustCompile(`\d{6,17}`)
 )
 
 type rule struct {
@@ -58,8 +61,7 @@ func replaceAll(match, token string) string { return token }
 // replaceDigits substitutes only the digit sequence within a keyword-prefixed
 // match, preserving the label (e.g. "Routing Number: [REDACTED-ROUTING]").
 func replaceDigits(match, _ string) string {
-	reDigits := regexp.MustCompile(`\d{6,17}|\d{9}`)
-	return reDigits.ReplaceAllStringFunc(match, func(d string) string {
+	return reLabelDigits.ReplaceAllStringFunc(match, func(d string) string {
 		if len(d) == 9 {
 			return "[REDACTED-ROUTING]"
 		}

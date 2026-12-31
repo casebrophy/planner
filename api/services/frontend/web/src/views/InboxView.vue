@@ -9,7 +9,7 @@ import InboxItem from '@/components/inbox/InboxItem.vue'
 import LoadingSpinner from '@/components/shared/LoadingSpinner.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import Pagination from '@/components/shared/Pagination.vue'
-import type { FileRequest, RawInput } from '@/types/rawinput'
+import type { AcceptItem, FileRequest, RawInput } from '@/types/rawinput'
 
 const TRANSCRIBING_POLL_MS = 3000
 
@@ -19,13 +19,18 @@ const pagination = usePagination(page, rowsPerPage, total)
 
 const busyId = ref<string | null>(null)
 
+// Items with text are read by the server, and the suggestion comes back later.
+function isWaiting(i: RawInput) {
+  return i.recording?.status === 'pending' || (!!i.rawContent && i.suggestion?.status === 'pending')
+}
+
 const subtitle = computed(() => (total.value === 1 ? '1 item to sort' : `${total.value} items to sort`))
 
 onMounted(() => store.fetchList())
 
 // Transcribing takes a moment, so look more often while something is on its way.
 const timer = setInterval(() => {
-  if (!document.hidden && items.value.some((i) => i.recording?.status === 'pending')) store.fetchList()
+  if (!document.hidden && items.value.some(isWaiting)) store.fetchList()
 }, TRANSCRIBING_POLL_MS)
 onUnmounted(() => clearInterval(timer))
 
@@ -46,6 +51,14 @@ function handleFile(id: string, data: FileRequest) {
 
 function handleDiscard(id: string) {
   withBusy(id, () => store.discard(id))
+}
+
+function handleAccept(id: string, items: AcceptItem[]) {
+  withBusy(id, () => store.accept(id, items))
+}
+
+function handleSuggest(id: string) {
+  withBusy(id, () => store.suggestAgain(id))
 }
 
 function handleUpdate(id: string, content: string) {
@@ -98,6 +111,8 @@ async function handleUndo() {
         :item="item"
         :busy="busyId === item.id"
         @file="handleFile(item.id, $event)"
+        @accept="handleAccept(item.id, $event)"
+        @suggest="handleSuggest(item.id)"
         @update="handleUpdate(item.id, $event)"
         @transcribe="handleTranscribe(item)"
         @discard="handleDiscard(item.id)"

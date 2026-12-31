@@ -11,6 +11,7 @@ import (
 	"github.com/casebrophy/planner/business/domain/notebus"
 	"github.com/casebrophy/planner/business/domain/rawinputbus"
 	"github.com/casebrophy/planner/business/domain/recordingbus"
+	"github.com/casebrophy/planner/business/domain/suggestionbus"
 	"github.com/casebrophy/planner/business/domain/taskbus"
 	"github.com/casebrophy/planner/business/types/debriefstatus"
 	"github.com/casebrophy/planner/business/types/rawinputsource"
@@ -32,6 +33,7 @@ type RawInput struct {
 	Result      json.RawMessage `json:"result,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
 	Recording   *Recording      `json:"recording,omitempty"`
+	Suggestion  *Suggestion     `json:"suggestion,omitempty"`
 }
 
 // Recording describes the audio an item was transcribed from.
@@ -49,6 +51,47 @@ func toAppRecording(rec recordingbus.Recording) *Recording {
 		Error:      rec.Error,
 		DurationMS: rec.DurationMS,
 	}
+}
+
+// Suggestion is what an inbox item might be turned into.
+type Suggestion struct {
+	Status string          `json:"status"`
+	Items  []SuggestedItem `json:"items"`
+}
+
+// SuggestedItem is one suggested task or note. DueDate is a day, YYYY-MM-DD.
+type SuggestedItem struct {
+	Kind        string   `json:"kind"`
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description,omitempty"`
+	DueDate     string   `json:"dueDate,omitempty"`
+	Content     string   `json:"content,omitempty"`
+	DuplicateOf *TaskRef `json:"duplicateOf,omitempty"`
+}
+
+// TaskRef points to a task the user already has.
+type TaskRef struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+func toAppSuggestion(sg suggestionbus.Suggestion) *Suggestion {
+	items := make([]SuggestedItem, len(sg.Items))
+	for i, item := range sg.Items {
+		items[i] = SuggestedItem{
+			Kind:        item.Kind,
+			Title:       item.Title,
+			Description: item.Description,
+			Content:     item.Content,
+		}
+		if item.DueDate != nil {
+			items[i].DueDate = item.DueDate.Format(time.DateOnly)
+		}
+		if item.DuplicateOf != nil {
+			items[i].DuplicateOf = &TaskRef{ID: item.DuplicateOf.ID.String(), Title: item.DuplicateOf.Title}
+		}
+	}
+	return &Suggestion{Status: sg.Status.String(), Items: items}
 }
 
 func (r RawInput) Encode() ([]byte, string, error) {
@@ -116,6 +159,29 @@ type FileResult struct {
 
 func (f FileResult) Encode() ([]byte, string, error) {
 	data, err := json.Marshal(f)
+	return data, "application/json", err
+}
+
+// AcceptRequest is the request body for turning an inbox item into several tasks and
+// notes at once. Keep is ignored, because the item always leaves the inbox.
+type AcceptRequest struct {
+	Items []FileRequest `json:"items"`
+}
+
+// AcceptResult reports what an inbox item was turned into.
+type AcceptResult struct {
+	Items    []FiledItem `json:"items"`
+	RawInput RawInput    `json:"rawInput"`
+}
+
+// FiledItem is a task or note made from an inbox item.
+type FiledItem struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+func (r AcceptResult) Encode() ([]byte, string, error) {
+	data, err := json.Marshal(r)
 	return data, "application/json", err
 }
 

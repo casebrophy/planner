@@ -25,6 +25,24 @@ export interface RawInput {
   result?: PipelineResult
   createdAt: string
   recording?: Recording
+  // Absent when the suggestion feature is off.
+  suggestion?: Suggestion
+}
+
+export interface Suggestion {
+  status: 'pending' | 'done' | 'failed'
+  items: SuggestedItem[]
+}
+
+// One task or note the server read out of an inbox item. Tasks use title,
+// description and dueDate (YYYY-MM-DD, local date). Notes use content.
+export interface SuggestedItem {
+  kind: 'task' | 'note'
+  title?: string
+  description?: string
+  dueDate?: string
+  content?: string
+  duplicateOf?: { id: string; title: string }
 }
 
 export interface Recording {
@@ -43,6 +61,14 @@ export interface FileRequest {
   dueDate?: string
   content?: string
   keep?: boolean
+}
+
+// What one suggested row becomes when accepted. Same as FileRequest, without keep.
+export type AcceptItem = Omit<FileRequest, 'keep'>
+
+export interface AcceptResult {
+  items: { kind: 'task' | 'note'; id: string }[]
+  rawInput: RawInput
 }
 
 export interface FileResult {

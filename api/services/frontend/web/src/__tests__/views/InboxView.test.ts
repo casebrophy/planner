@@ -19,6 +19,8 @@ vi.mock('@/services/rawinputService', () => ({
     file: vi.fn(),
     discard: vi.fn(),
     restore: vi.fn(),
+    accept: vi.fn(),
+    suggest: vi.fn(),
   },
 }))
 
@@ -186,5 +188,87 @@ describe('InboxView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Transcribing...')
     wrapper.unmount()
+  })
+
+  it('shows a suggestion and files it all at once with Accept', async () => {
+    const item = makeRawInput({
+      rawContent: 'Call the plumber. Wifi password is on the fridge.',
+      suggestion: {
+        status: 'done',
+        items: [
+          { kind: 'task', title: 'Call the plumber' },
+          { kind: 'note', content: 'Wifi password is on the fridge' },
+        ],
+      },
+    })
+    const wrapper = await mountView([item])
+    vi.mocked(rawinputService.accept).mockResolvedValue({ items: [], rawInput: item })
+
+    expect(wrapper.text()).toContain('Suggested')
+    await button(wrapper, 'Accept all').trigger('click')
+    await flushPromises()
+
+    expect(rawinputService.accept).toHaveBeenCalledWith(item.id, [
+      { kind: 'task', title: 'Call the plumber', description: '', dueDate: undefined },
+      { kind: 'note', content: 'Wifi password is on the fridge' },
+    ])
+    expect(wrapper.text()).toContain('Inbox is empty')
+    wrapper.unmount()
+  })
+
+  it('makes Accept the only primary button when a suggestion is shown', async () => {
+    const item = makeRawInput({
+      suggestion: { status: 'done', items: [{ kind: 'note', content: 'Paint is Sage 3' }] },
+    })
+    const wrapper = await mountView([item])
+
+    expect(button(wrapper, 'Make task').classes()).not.toContain('bg-blue-600')
+    expect(button(wrapper, 'Accept').classes()).toContain('bg-blue-600')
+    wrapper.unmount()
+  })
+
+  it('keeps Make task blue when there is no suggestion', async () => {
+    const wrapper = await mountView([makeRawInput({ rawContent: 'Renew passport' })])
+
+    expect(button(wrapper, 'Make task').classes()).toContain('bg-blue-600')
+    wrapper.unmount()
+  })
+
+  it('asks for another suggestion when the last one failed', async () => {
+    const item = makeRawInput({ suggestion: { status: 'failed', items: [] } })
+    const wrapper = await mountView([item])
+    vi.mocked(rawinputService.suggest).mockResolvedValue({
+      ...item,
+      suggestion: { status: 'pending', items: [] },
+    })
+
+    await button(wrapper, 'Try again').trigger('click')
+    await flushPromises()
+
+    expect(rawinputService.suggest).toHaveBeenCalledWith(item.id)
+    expect(wrapper.text()).toContain('Reading...')
+    wrapper.unmount()
+  })
+
+  it('keeps refreshing while a suggestion is being read, then shows it', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const item = makeRawInput({ rawContent: 'Call the vet', suggestion: { status: 'pending', items: [] } })
+    const wrapper = await mountView([item])
+    expect(wrapper.text()).toContain('Reading...')
+
+    vi.mocked(rawinputService.list).mockResolvedValue(
+      makeQueryResult([
+        { ...item, suggestion: { status: 'done', items: [{ kind: 'task', title: 'Call the vet' }] } },
+      ]),
+    )
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+
+    expect(rawinputService.list).toHaveBeenCalledTimes(2)
+    expect(wrapper.text()).toContain('Suggested')
+    expect(wrapper.text()).not.toContain('Reading...')
+
+    wrapper.unmount()
+    vi.useRealTimers()
   })
 })
