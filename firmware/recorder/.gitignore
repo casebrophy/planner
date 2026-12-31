@@ -1,0 +1,11 @@
+build/
+# The repository ignores *.csv, but the test build needs its partition table.
+!partitions.csv
+test/build/
+test/qemu_app/build/
+sdkconfig
+sdkconfig.old
+test/qemu_app/sdkconfig
+test/qemu_app/sdkconfig.old
+# Holds Wi-Fi passwords and the upload key.
+config.txt

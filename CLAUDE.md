@@ -118,6 +118,7 @@ app/sdk/mid/             # Middleware: auth (API key), logging, panics, errors
 app/sdk/apitest/         # API integration test helpers
 app/sdk/query/           # Query string parsing utilities
 
+firmware/recorder/       # ESP32 voice recorder (ESP-IDF, C) — see its README
 zarf/sidecar/            # Claude Code sidecar — see Sidecar section below
 zarf/deploy/             # Deploy scripts, systemd units, VPS setup guide
 zarf/compose/            # Docker Compose files

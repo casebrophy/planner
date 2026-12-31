@@ -1,0 +1,19 @@
+# Copy to the root of the microSD card as config.txt and fill in.
+# One key=value per line. Lines starting with # are comments.
+
+wifi1_ssid=MyHomeNetwork
+wifi1_password=change-me
+# wifi2_ssid=
+# wifi2_password=
+# wifi3_ssid=
+# wifi3_password=
+
+# The planner's address, without /api/v1.
+base_url=https://planner.example.com
+upload_key=change-me
+
+# Set to true only to send to an http:// address. The key then travels unencrypted.
+allow_http=false
+
+# A recording stops and is saved at this length. 1 to 100.
+max_minutes=30
