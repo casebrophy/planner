@@ -29,7 +29,7 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	}
 	authen := mid.Auth(cfg.APIKey)
 
-	a.Handle(http.MethodPost, "/api/v1/recordings", hdl.create, authen)
+	a.Handle(http.MethodPost, "/api/v1/recordings", hdl.create, mid.Auth(cfg.APIKey, cfg.UploadKey))
 	a.Handle(http.MethodGet, "/api/v1/recordings/{recording_id}/audio", hdl.audio, authen)
 	a.Handle(http.MethodPost, "/api/v1/recordings/{recording_id}/transcribe", hdl.transcribe, authen)
 }

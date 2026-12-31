@@ -58,7 +58,10 @@ func (b *Business) CreateWithTx(ctx context.Context, tx sqlx.ExtContext, nri New
 }
 
 func newRawInput(nri NewRawInput) RawInput {
-	now := time.Now()
+	createdAt := time.Now()
+	if nri.CreatedAt != nil {
+		createdAt = *nri.CreatedAt
+	}
 	status := rawinputstatus.Pending
 	if nri.Status != nil {
 		status = *nri.Status
@@ -69,7 +72,7 @@ func newRawInput(nri NewRawInput) RawInput {
 		Status:           status,
 		RawContent:       nri.RawContent,
 		MaxRetries:       5,
-		CreatedAt:        now,
+		CreatedAt:        createdAt,
 		SourceEntityID:   nri.SourceEntityID,
 		SourceEntityKind: nri.SourceEntityKind,
 		SkipClassify:     nri.SkipClassify,

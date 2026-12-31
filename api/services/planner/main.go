@@ -113,7 +113,8 @@ func run(log *logger.Logger) error {
 		}
 		DB   sqldb.Config
 		Auth struct {
-			APIKey string `conf:"mask"`
+			APIKey    string `conf:"mask"`
+			UploadKey string `conf:"mask"`
 		}
 		SMTP struct {
 			Addr    string `conf:"default::2525"`
@@ -300,6 +301,7 @@ func run(log *logger.Logger) error {
 		Log:              log,
 		DB:               db,
 		APIKey:           cfg.Auth.APIKey,
+		UploadKey:        cfg.Auth.UploadKey,
 		ClaudeCLI:        cli,
 		CORSOrigins:      strings.Split(cfg.Web.CORSOrigins, ","),
 		SidecarURL:       cfg.Sidecar.URL,

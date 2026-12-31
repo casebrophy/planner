@@ -2,8 +2,10 @@ package recordingapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"mime"
 	"strings"
+	"time"
 
 	"github.com/casebrophy/planner/business/domain/recordingbus"
 )
@@ -30,6 +32,24 @@ func toAppRecording(rec recordingbus.Recording) Recording {
 		Error:      rec.Error,
 		DurationMS: rec.DurationMS,
 	}
+}
+
+// parseRecordedAt returns nil when there is no time. A device whose clock runs ahead is
+// taken to mean now, so its recordings don't stay on top of the inbox.
+func parseRecordedAt(v string) (*time.Time, error) {
+	if v == "" {
+		return nil, nil
+	}
+
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return nil, fmt.Errorf("recorded_at: %w", err)
+	}
+
+	if now := time.Now(); t.After(now) {
+		t = now
+	}
+	return &t, nil
 }
 
 // audioContentType keeps only audio and video types. The type is sent back when the

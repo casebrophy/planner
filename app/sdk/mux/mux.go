@@ -25,6 +25,7 @@ type Config struct {
 	Log              *logger.Logger
 	DB               *sqlx.DB
 	APIKey           string
+	UploadKey        string // optional, only good for uploading recordings
 	ClaudeCLI        *claudecli.Client
 	CORSOrigins      []string
 	SidecarURL       string

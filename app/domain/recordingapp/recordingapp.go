@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
@@ -31,6 +32,7 @@ type app struct {
 // create stores the request body as a recording and puts an item for it in the inbox.
 // The caller may choose the id. Sending the same id again returns the recording that
 // is already there, so a device that never saw the answer can safely repeat an upload.
+// recorded_at dates a recording that waited on a device before it could be sent.
 func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 	id := uuid.New()
 	if v := r.URL.Query().Get("id"); v != "" {
@@ -39,6 +41,11 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 			return errs.New(errs.InvalidArgument, err)
 		}
 		id = parsed
+	}
+
+	recordedAt, err := parseRecordedAt(r.URL.Query().Get("recorded_at"))
+	if err != nil {
+		return errs.New(errs.InvalidArgument, err)
 	}
 
 	existing, err := a.recordingBus.QueryByID(ctx, id)
@@ -66,7 +73,7 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 		ID:          id,
 		ContentType: audioContentType(r.Header.Get("Content-Type")),
 		SizeBytes:   size,
-	})
+	}, recordedAt)
 	if err != nil {
 		// The same upload finished twice at once. The other one owns the file now.
 		if errors.Is(err, sqldb.ErrDBDuplicatedEntry) {
@@ -83,7 +90,7 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 	return toAppRecording(rec)
 }
 
-func (a *app) createRows(ctx context.Context, nr recordingbus.NewRecording) (recordingbus.Recording, error) {
+func (a *app) createRows(ctx context.Context, nr recordingbus.NewRecording, recordedAt *time.Time) (recordingbus.Recording, error) {
 	tx, err := a.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return recordingbus.Recording{}, err
@@ -94,6 +101,7 @@ func (a *app) createRows(ctx context.Context, nr recordingbus.NewRecording) (rec
 	ri, err := a.rawInputBus.CreateWithTx(ctx, tx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Voice,
 		Status:     &inbox,
+		CreatedAt:  recordedAt,
 	})
 	if err != nil {
 		return recordingbus.Recording{}, err

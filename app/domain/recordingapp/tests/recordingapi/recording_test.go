@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -56,7 +57,7 @@ type suite struct {
 	transcriber *fakeTranscriber
 }
 
-func newSuite(t *testing.T, name string) *suite {
+func newSuite(t *testing.T, name string, opts ...func(*mux.Config)) *suite {
 	t.Helper()
 
 	files, err := recordingfile.NewStore(t.TempDir())
@@ -70,6 +71,9 @@ func newSuite(t *testing.T, name string) *suite {
 		s.bus = recordingbus.NewBusiness(cfg.Log, recordingdb.NewStore(cfg.Log, cfg.DB), files)
 		s.bus.WithTranscription(fakeConverter{}, s.transcriber)
 		cfg.RecordingBus = s.bus
+		for _, opt := range opts {
+			opt(cfg)
+		}
 	})
 	return s
 }
@@ -255,4 +259,58 @@ func Test_RecordingUpload(t *testing.T) {
 	if w.Code != http.StatusPartialContent || w.Header().Get("Content-Type") != "application/octet-stream" {
 		t.Errorf("expected a partial binary response, got %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
+}
+
+func Test_RecordingUploadKey(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t, "Test_RecordingUploadKey", func(cfg *mux.Config) { cfg.UploadKey = "upload-only" })
+
+	do := func(method string, url string, key string) int {
+		r := httptest.NewRequest(method, url, strings.NewReader("audio bytes"))
+		r.Header.Set("X-API-Key", key)
+		w := httptest.NewRecorder()
+		s.test.ServeHTTP(w, r)
+		return w.Code
+	}
+
+	id := uuid.NewString()
+	if got := do(http.MethodPost, "/api/v1/recordings?id="+id, "upload-only"); got != http.StatusOK {
+		t.Errorf("expected the upload key to upload, got %d", got)
+	}
+	if got := do(http.MethodPost, "/api/v1/recordings", "wrong"); got != http.StatusUnauthorized {
+		t.Errorf("expected a wrong key to be refused, got %d", got)
+	}
+	for _, url := range []string{"/api/v1/recordings/" + id + "/audio", "/api/v1/raw-inputs?page=1&rows=10", "/api/v1/tasks?page=1&rows=10"} {
+		if got := do(http.MethodGet, url, "upload-only"); got != http.StatusUnauthorized {
+			t.Errorf("%s: expected the upload key to be refused, got %d", url, got)
+		}
+	}
+
+	// Without a second key configured, an empty one doesn't open anything.
+	s = newSuite(t, "Test_RecordingUploadKeyUnset")
+	if got := do(http.MethodPost, "/api/v1/recordings", ""); got != http.StatusUnauthorized {
+		t.Errorf("expected no key to be refused, got %d", got)
+	}
+}
+
+func Test_RecordingRecordedAt(t *testing.T) {
+	t.Parallel()
+
+	s := newSuite(t, "Test_RecordingRecordedAt")
+
+	var rec recordingapp.Recording
+	s.call(t, http.MethodPost, "/api/v1/recordings?recorded_at=2026-03-04T05:06:07Z", "audio/wav", "audio", http.StatusOK, &rec)
+	got, err := time.Parse(time.RFC3339, s.item(t, rec.RawInputID).CreatedAt)
+	if err != nil || !got.Equal(time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)) {
+		t.Errorf("expected the item to have the time it was recorded, got %v, %v", got, err)
+	}
+
+	s.call(t, http.MethodPost, "/api/v1/recordings?recorded_at=2199-01-01T00:00:00Z", "audio/wav", "audio", http.StatusOK, &rec)
+	got, err = time.Parse(time.RFC3339, s.item(t, rec.RawInputID).CreatedAt)
+	if err != nil || got.After(time.Now()) {
+		t.Errorf("expected a time in the future to become now, got %v, %v", got, err)
+	}
+
+	s.call(t, http.MethodPost, "/api/v1/recordings?recorded_at=yesterday", "audio/wav", "audio", http.StatusBadRequest, nil)
 }
