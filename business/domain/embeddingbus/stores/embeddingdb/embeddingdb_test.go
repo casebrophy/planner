@@ -21,7 +21,7 @@ func TestExistsBySource(t *testing.T) {
 			Content:    "test content",
 			Vector:     make([]float32, 1024),
 		}
-		_, err := store.Create(context.Background(), emb)
+		_, err := store.Upsert(context.Background(), emb)
 		require.NoError(t, err)
 
 		exists, err := store.ExistsBySource(context.Background(), "task", emb.SourceID)

@@ -721,3 +721,19 @@ CREATE TABLE suggestions (
     created_at      TIMESTAMPTZ NOT NULL,
     updated_at      TIMESTAMPTZ NOT NULL
 );
+
+-- Version: 1.51
+-- Description: One embedding per source.
+-- Editing used to add rows. The newest row of each source is kept.
+DELETE FROM embeddings
+WHERE embedding_id IN (
+    SELECT embedding_id FROM (
+        SELECT embedding_id,
+               ROW_NUMBER() OVER (PARTITION BY source_type, source_id ORDER BY created_at DESC, embedding_id) AS n
+        FROM embeddings
+    ) AS ranked
+    WHERE n > 1
+);
+
+DROP INDEX IF EXISTS idx_embeddings_source;
+CREATE UNIQUE INDEX idx_embeddings_source ON embeddings(source_type, source_id);

@@ -6,6 +6,9 @@ import { makeTask, makeNote, makeRawInput, makeQueryResult } from '../helpers/te
 import { taskService } from '@/services/taskService'
 import { noteService } from '@/services/noteService'
 import { rawinputService } from '@/services/rawinputService'
+import { searchService } from '@/services/searchService'
+import { useTaskDrawer } from '@/composables/useTaskDrawer'
+import { ApiError } from '@/types/errors'
 
 vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -14,6 +17,7 @@ vi.mock('@/stores/toastStore', () => ({
 vi.mock('@/services/taskService', () => ({ taskService: { list: vi.fn() } }))
 vi.mock('@/services/noteService', () => ({ noteService: { list: vi.fn() } }))
 vi.mock('@/services/rawinputService', () => ({ rawinputService: { list: vi.fn() } }))
+vi.mock('@/services/searchService', () => ({ searchService: { related: vi.fn(), ask: vi.fn() } }))
 
 const mockPush = vi.fn()
 vi.mock('vue-router', () => ({
@@ -43,6 +47,7 @@ describe('SearchView', () => {
     vi.mocked(taskService.list).mockResolvedValue(makeQueryResult([]))
     vi.mocked(noteService.list).mockResolvedValue(makeQueryResult([]))
     vi.mocked(rawinputService.list).mockResolvedValue(makeQueryResult([]))
+    vi.mocked(searchService.related).mockResolvedValue([])
   })
 
   it('shows initial state message before searching', () => {
@@ -79,4 +84,47 @@ describe('SearchView', () => {
     expect(wrapper.text()).toContain("No results found for 'nothing'")
     wrapper.unmount()
   })
+
+  it('shows an answer with sources that open like other results', async () => {
+    vi.mocked(searchService.ask).mockResolvedValue({
+      answer: 'The valve is worn.',
+      found: true,
+      sources: [source('task', 't1', 'Call plumber'), source('note', 'n1', 'Visit notes')],
+    })
+
+    const wrapper = mountView()
+    await wrapper.find('[data-testid="search-bar"]').setValue('what about the boiler?')
+    await wrapper.find('[data-testid="ask-button"]').trigger('click')
+    await flushPromises()
+
+    expect(searchService.ask).toHaveBeenCalledWith('what about the boiler?')
+    expect(wrapper.text()).toContain('The valve is worn.')
+    expect(wrapper.text()).not.toContain('No results found')
+
+    const buttons = wrapper.find('[data-testid="answer"]').findAll('li button')
+    await buttons[0]!.trigger('click')
+    expect(useTaskDrawer().taskId.value).toBe('t1')
+    await buttons[1]!.trigger('click')
+    expect(mockPush).toHaveBeenCalledWith({ name: 'note-detail', params: { id: 'n1' } })
+    useTaskDrawer().close()
+    wrapper.unmount()
+  })
+
+  it('says when answering is not available and still shows related items', async () => {
+    vi.mocked(searchService.related).mockResolvedValue([source('note', 'n1', 'Visit notes')])
+    vi.mocked(searchService.ask).mockRejectedValue(new ApiError('Service Unavailable', 503, 'unknown'))
+
+    const wrapper = mountView()
+    await wrapper.find('[data-testid="search-bar"]').setValue('boiler?')
+    await wrapper.find('[data-testid="ask-button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain("Answering isn't available right now")
+    expect(wrapper.find('[data-testid="related"]').text()).toContain('Visit notes')
+    wrapper.unmount()
+  })
 })
+
+function source(kind: 'task' | 'note', id: string, title: string) {
+  return { kind, id, title, snippet: '', archived: false, similarity: 0.6 }
+}

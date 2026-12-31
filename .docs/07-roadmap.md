@@ -13,7 +13,8 @@ The app grew past what was useful day to day, so it is being cut back to a core 
 1. **Small core** — Inbox, Today, Tasks, Notes, Search. Captures land whole and wait for confirmation. Everything else is switched off, not removed: background work by `PLANNER_FEATURES_AUTOMATION`, screens by `config/features.ts`.
 2. **Audio** — record or upload to the server, transcribe there with Whisper, keep the recording for replay. See `arch/recording-backend.md`.
 3. **Sorting** — read a whole capture once and suggest what it is; the user accepts or changes it. See `arch/suggestion-backend.md`.
-4. **Recorder** — ESP32 device that uploads over Wi-Fi. Then features return one at a time. Natural-language search over the knowledge base is planned as a later extension.
+4. **Recorder** — ESP32 device that uploads over Wi-Fi. Then features return one at a time.
+5. **Asking** — questions in plain words, answered from tasks and notes. See `arch/search-backend.md`.
 
 ---
 

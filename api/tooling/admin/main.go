@@ -176,10 +176,7 @@ func backfillEmbeddings(ctx context.Context, log *logger.Logger, db *sqlx.DB) er
 			}
 
 			// Embed task (title + description)
-			content := task.Title
-			if task.Description != "" {
-				content = content + " " + task.Description
-			}
+			content := embeddingbus.TaskContent(task.Title, task.Description)
 
 			if err := embBus.EmbedAndStore(ctx, "task", task.ID, content); err != nil {
 				log.Error(ctx, "embed task", "task_id", task.ID, "error", err)
@@ -227,10 +224,7 @@ func backfillEmbeddings(ctx context.Context, log *logger.Logger, db *sqlx.DB) er
 				continue
 			}
 
-			content := evt.Title
-			if evt.Description != "" {
-				content = content + " " + evt.Description
-			}
+			content := embeddingbus.EventContent(evt.Title, evt.Description)
 
 			if err := embBus.EmbedAndStore(ctx, "event", evt.ID, content); err != nil {
 				log.Error(ctx, "embed event", "event_id", evt.ID, "error", err)

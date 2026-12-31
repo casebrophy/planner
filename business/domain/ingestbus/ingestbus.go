@@ -554,10 +554,7 @@ func (b *Business) processRawInput(ctx context.Context, ri rawinputbus.RawInput,
 			b.log.Error(ctx, "ingest", "msg", "failed to create task from email", "error", err, "title", item.Title)
 			failedSteps = append(failedSteps, fmt.Sprintf("task %q: %v", item.Title, err))
 		} else {
-			taskContent := item.Title
-			if item.Description != "" {
-				taskContent = item.Title + "\n" + item.Description
-			}
+			taskContent := embeddingbus.TaskContent(item.Title, item.Description)
 			emailGapTargets = append(emailGapTargets, gapTarget{"task", task.ID, taskContent})
 			if b.embeddingBus != nil {
 				if err := b.embeddingBus.EmbedAndStore(ctx, "task", task.ID, taskContent); err != nil {
@@ -691,10 +688,7 @@ func (b *Business) processSkipClassify(ctx context.Context, ri rawinputbus.RawIn
 			}
 			return fmt.Errorf("load task: %w", err)
 		}
-		entityText = task.Title
-		if task.Description != "" {
-			entityText = task.Title + " " + task.Description
-		}
+		entityText = embeddingbus.TaskContent(task.Title, task.Description)
 
 	case "note":
 		note, err := b.noteBus.QueryByID(ctx, entityID)
@@ -714,10 +708,7 @@ func (b *Business) processSkipClassify(ctx context.Context, ri rawinputbus.RawIn
 			}
 			return fmt.Errorf("load event: %w", err)
 		}
-		entityText = event.Title
-		if event.Description != "" {
-			entityText = event.Title + " " + event.Description
-		}
+		entityText = embeddingbus.EventContent(event.Title, event.Description)
 
 	default:
 		return fmt.Errorf("unknown source entity kind: %s", entityKind)
@@ -1185,10 +1176,7 @@ func (b *Business) processTextInput(ctx context.Context, ri rawinputbus.RawInput
 					failedSteps = append(failedSteps, fmt.Sprintf("task %q: %v", item.Title, err))
 				} else {
 					createdTaskIDs = append(createdTaskIDs, task.ID)
-					taskContent := item.Title
-					if item.Description != "" {
-						taskContent = item.Title + "\n" + item.Description
-					}
+					taskContent := embeddingbus.TaskContent(item.Title, item.Description)
 					textGapTargets = append(textGapTargets, gapTarget{"task", task.ID, taskContent})
 					if b.embeddingBus != nil {
 						if err := b.embeddingBus.EmbedAndStore(ctx, "task", task.ID, taskContent); err != nil {
@@ -1242,7 +1230,7 @@ func (b *Business) processTextInput(ctx context.Context, ri rawinputbus.RawInput
 					continue
 				}
 				createdEventIDs = append(createdEventIDs, event.ID)
-				eventContent := fmt.Sprintf("Event: %s\nDescription: %s", ev.Title, ev.Description)
+				eventContent := embeddingbus.EventContent(ev.Title, ev.Description)
 				textGapTargets = append(textGapTargets, gapTarget{"event", event.ID, eventContent})
 				if b.embeddingBus != nil {
 					if err := b.embeddingBus.EmbedAndStore(ctx, "event", event.ID, eventContent); err != nil {

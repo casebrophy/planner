@@ -25,15 +25,20 @@ func NewStore(log *logger.Logger, db *sqlx.DB) *Store {
 	return &Store{log: log, db: db}
 }
 
-// Create inserts a new embedding row.
-func (s *Store) Create(ctx context.Context, emb embeddingbus.NewEmbedding) (embeddingbus.Embedding, error) {
+// Upsert stores an embedding, replacing the one its source had. It is a single
+// statement, so the source is never left with none or with two.
+func (s *Store) Upsert(ctx context.Context, emb embeddingbus.NewEmbedding) (embeddingbus.Embedding, error) {
 	dbEmb := toDBEmbedding(emb)
 
 	const q = `
 	INSERT INTO embeddings
 		(embedding_id, source_type, source_id, content, embedding, created_at, updated_at)
 	VALUES
-		(:embedding_id, :source_type, :source_id, :content, :embedding, :created_at, :updated_at)`
+		(:embedding_id, :source_type, :source_id, :content, :embedding, :created_at, :updated_at)
+	ON CONFLICT (source_type, source_id) DO UPDATE SET
+		content = EXCLUDED.content,
+		embedding = EXCLUDED.embedding,
+		updated_at = EXCLUDED.updated_at`
 
 	if err := sqldb.NamedExecContext(ctx, s.log, s.db, q, dbEmb); err != nil {
 		return embeddingbus.Embedding{}, fmt.Errorf("namedexeccontext: %w", err)
@@ -41,6 +46,12 @@ func (s *Store) Create(ctx context.Context, emb embeddingbus.NewEmbedding) (embe
 
 	return toBusEmbedding(dbEmb), nil
 }
+
+// notDeleted leaves out embeddings whose task, note or event no longer exists.
+const notDeleted = `
+	NOT (source_type = 'task' AND NOT EXISTS (SELECT 1 FROM tasks WHERE task_id = source_id))
+	AND NOT (source_type = 'note' AND NOT EXISTS (SELECT 1 FROM notes WHERE note_id = source_id))
+	AND NOT (source_type = 'event' AND NOT EXISTS (SELECT 1 FROM events WHERE event_id = source_id))`
 
 // SearchByVector finds the nearest embeddings by cosine similarity.
 func (s *Store) SearchByVector(ctx context.Context, vec []float32, sourceTypes []string, limit int) ([]embeddingbus.SearchResult, error) {
@@ -58,7 +69,7 @@ func (s *Store) SearchByVector(ctx context.Context, vec []float32, sourceTypes [
 		SELECT embedding_id, source_type, source_id, content, embedding, created_at, updated_at,
 		       1 - (embedding <=> $1) AS similarity
 		FROM embeddings
-		WHERE source_type = ANY($2)
+		WHERE source_type = ANY($2) AND ` + notDeleted + `
 		ORDER BY embedding <=> $1
 		LIMIT $3`
 		err = s.db.SelectContext(ctx, &rows, q, pgVec, pq.Array(sourceTypes), limit)
@@ -67,6 +78,7 @@ func (s *Store) SearchByVector(ctx context.Context, vec []float32, sourceTypes [
 		SELECT embedding_id, source_type, source_id, content, embedding, created_at, updated_at,
 		       1 - (embedding <=> $1) AS similarity
 		FROM embeddings
+		WHERE ` + notDeleted + `
 		ORDER BY embedding <=> $1
 		LIMIT $2`
 		err = s.db.SelectContext(ctx, &rows, q, pgVec, limit)
@@ -111,4 +123,45 @@ func (s *Store) ExistsBySource(ctx context.Context, sourceType string, sourceID 
 		return false, fmt.Errorf("getcontext: %w", err)
 	}
 	return exists, nil
+}
+
+// QueryNextStale returns the most recently changed task or note whose text has no
+// embedding or a different one. The task text matches embeddingbus.TaskContent.
+func (s *Store) QueryNextStale(ctx context.Context, skip []uuid.UUID) (embeddingbus.Source, error) {
+	ids := make([]string, len(skip))
+	for i, id := range skip {
+		ids[i] = id.String()
+	}
+
+	data := struct {
+		Skip any `db:"skip"`
+	}{
+		Skip: pq.Array(ids),
+	}
+
+	const q = `
+	SELECT source_type, source_id, content
+	FROM (
+		SELECT 'task' AS source_type, task_id AS source_id, updated_at,
+		       CASE WHEN description = '' THEN title ELSE title || E'\n' || description END AS content
+		FROM tasks
+		UNION ALL
+		SELECT 'note', note_id, updated_at, content
+		FROM notes
+	) AS s
+	WHERE content <> ''
+		AND source_id <> ALL(CAST(:skip AS uuid[]))
+		AND NOT EXISTS (
+			SELECT 1 FROM embeddings e
+			WHERE e.source_type = s.source_type AND e.source_id = s.source_id AND e.content = s.content
+		)
+	ORDER BY updated_at DESC
+	LIMIT 1`
+
+	var dbSrc sourceDB
+	if err := sqldb.NamedQueryStruct(ctx, s.log, s.db, q, data, &dbSrc); err != nil {
+		return embeddingbus.Source{}, fmt.Errorf("namedquerystruct: %w", err)
+	}
+
+	return toBusSource(dbSrc), nil
 }

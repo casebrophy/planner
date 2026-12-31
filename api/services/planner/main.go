@@ -32,6 +32,7 @@ import (
 	"github.com/casebrophy/planner/app/domain/recordingapp"
 	"github.com/casebrophy/planner/app/domain/reingestapp"
 	"github.com/casebrophy/planner/app/domain/scheduleapp"
+	"github.com/casebrophy/planner/app/domain/searchapp"
 	"github.com/casebrophy/planner/app/domain/serverapp"
 	"github.com/casebrophy/planner/app/domain/splitapp"
 	"github.com/casebrophy/planner/app/domain/tagapp"
@@ -67,6 +68,8 @@ import (
 	"github.com/casebrophy/planner/business/domain/recordingbus"
 	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingdb"
 	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingfile"
+	"github.com/casebrophy/planner/business/domain/searchbus"
+	"github.com/casebrophy/planner/business/domain/searchbus/claudeanswer"
 	"github.com/casebrophy/planner/business/domain/smtpbus"
 	"github.com/casebrophy/planner/business/domain/suggestionbus"
 	"github.com/casebrophy/planner/business/domain/suggestionbus/claudesuggest"
@@ -308,6 +311,12 @@ func run(log *logger.Logger) error {
 	}
 	log.Info(ctx, "startup", "suggestions_enabled", sgBus != nil)
 
+	// Questions are answered through the sidecar, so without one they can't be.
+	var answerer searchbus.Answerer
+	if cfg.Sidecar.URL != "" {
+		answerer = claudeanswer.New(cli)
+	}
+
 	muxCfg := mux.Config{
 		Log:              log,
 		DB:               db,
@@ -326,6 +335,7 @@ func run(log *logger.Logger) error {
 		KnowledgeGapBus:  gapBus,
 		RecordingBus:     recBus,
 		SuggestionBus:    sgBus,
+		Answerer:         answerer,
 		UserTimezone:     userTZ,
 		Automation:       cfg.Features.Automation,
 	}
@@ -358,6 +368,7 @@ func run(log *logger.Logger) error {
 		reingestapp.Routes{},
 		reclassifyapp.Routes{},
 		recordingapp.Routes{},
+		searchapp.Routes{},
 	)
 
 	// -------------------------------------------------------------------------
@@ -411,6 +422,9 @@ func run(log *logger.Logger) error {
 	}
 	if sgBus != nil {
 		bgJobs = append(bgJobs, jobs.SuggestionJob{Log: log, Bus: sgBus})
+	}
+	if embedder != nil {
+		bgJobs = append(bgJobs, jobs.IndexJob{Log: log, Bus: embBus})
 	}
 	if cfg.Features.Automation {
 		bgJobs = append(bgJobs,

@@ -104,7 +104,7 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 
 	if a.embeddingBus != nil {
 		go func(id uuid.UUID, title, desc string) {
-			content := fmt.Sprintf("Event: %s\nDescription: %s", title, desc)
+			content := embeddingbus.EventContent(title, desc)
 			if err := a.embeddingBus.EmbedAndStore(context.Background(), "event", id, content); err != nil {
 				a.log.Error(context.Background(), "eventapp.create.embed", "event_id", id, "error", err)
 			}
