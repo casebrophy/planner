@@ -1,0 +1,85 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useInboxStore } from '@/stores/inboxStore'
+import { rawinputService } from '@/services/rawinputService'
+import { makeRawInput, makeQueryResult } from '../helpers/testFactories'
+
+const mockError = vi.fn()
+vi.mock('@/stores/toastStore', () => ({
+  useToastStore: () => ({ success: vi.fn(), error: mockError }),
+}))
+
+vi.mock('@/services/rawinputService', () => ({
+  rawinputService: {
+    list: vi.fn(),
+    capture: vi.fn(),
+    file: vi.fn(),
+    discard: vi.fn(),
+    restore: vi.fn(),
+  },
+}))
+
+describe('inboxStore', () => {
+  const first = makeRawInput()
+  const second = makeRawInput()
+
+  beforeEach(async () => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+    vi.mocked(rawinputService.list).mockResolvedValue(makeQueryResult([first, second]))
+    await useInboxStore().fetchList()
+  })
+
+  it('lists only items still in the inbox', () => {
+    expect(rawinputService.list).toHaveBeenCalledWith(expect.objectContaining({ status: 'inbox' }))
+    expect(useInboxStore().total).toBe(2)
+  })
+
+  it('capture puts the new item on top', async () => {
+    const store = useInboxStore()
+    const item = makeRawInput({ rawContent: 'buy milk and call mum' })
+    vi.mocked(rawinputService.capture).mockResolvedValue(item)
+
+    await store.capture('buy milk and call mum')
+
+    expect(store.items[0]!.id).toBe(item.id)
+    expect(store.total).toBe(3)
+  })
+
+  it('file removes the item unless it is kept', async () => {
+    const store = useInboxStore()
+    vi.mocked(rawinputService.file).mockResolvedValue({ kind: 'task', id: 'task-1', rawInput: first })
+
+    await store.file(first.id, { kind: 'task', title: 'Call mum', keep: true })
+    expect(store.total).toBe(2)
+
+    await store.file(first.id, { kind: 'task', title: 'Buy milk' })
+    expect(store.items.map((i) => i.id)).toEqual([second.id])
+    expect(store.total).toBe(1)
+  })
+
+  it('a failed file leaves the item in place', async () => {
+    const store = useInboxStore()
+    vi.mocked(rawinputService.file).mockRejectedValue(new Error('offline'))
+
+    await expect(store.file(first.id, { kind: 'note', content: 'x' })).rejects.toThrow('offline')
+
+    expect(store.total).toBe(2)
+    expect(mockError).toHaveBeenCalledWith('offline')
+  })
+
+  it('discard can be undone', async () => {
+    const store = useInboxStore()
+    vi.mocked(rawinputService.discard).mockResolvedValue({ ...first, status: 'discarded' })
+    vi.mocked(rawinputService.restore).mockResolvedValue(first)
+
+    await store.discard(first.id)
+    expect(store.total).toBe(1)
+    expect(store.lastDiscarded?.id).toBe(first.id)
+
+    await store.undoDiscard()
+    expect(rawinputService.restore).toHaveBeenCalledWith(first.id)
+    expect(store.lastDiscarded).toBeNull()
+    expect(store.total).toBe(2)
+  })
+})

@@ -10,6 +10,11 @@ vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
 }))
 
+vi.mock('@/config/features', async (importOriginal) => {
+  const { features } = await importOriginal<typeof import('@/config/features')>()
+  return { features: { ...features, contexts: true } }
+})
+
 vi.mock('@/services/contextService', () => ({
   contextService: {
     list: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, rowsPerPage: 20 }),

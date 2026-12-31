@@ -9,9 +9,8 @@ import (
 
 	"github.com/casebrophy/planner/app/domain/activitylogapp"
 	"github.com/casebrophy/planner/app/domain/clarificationapp"
-	"github.com/casebrophy/planner/app/domain/correctionapp"
-	"github.com/casebrophy/planner/app/domain/splitapp"
 	"github.com/casebrophy/planner/app/domain/contextapp"
+	"github.com/casebrophy/planner/app/domain/correctionapp"
 	"github.com/casebrophy/planner/app/domain/dailyplanapp"
 	"github.com/casebrophy/planner/app/domain/emailapp"
 	"github.com/casebrophy/planner/app/domain/entitylinkapp"
@@ -19,7 +18,9 @@ import (
 	"github.com/casebrophy/planner/app/domain/noteapp"
 	"github.com/casebrophy/planner/app/domain/observationapp"
 	"github.com/casebrophy/planner/app/domain/rawinputapp"
+	"github.com/casebrophy/planner/app/domain/recordingapp"
 	"github.com/casebrophy/planner/app/domain/reingestapp"
+	"github.com/casebrophy/planner/app/domain/splitapp"
 	"github.com/casebrophy/planner/app/domain/tagapp"
 	"github.com/casebrophy/planner/app/domain/taskapp"
 	"github.com/casebrophy/planner/app/domain/threadapp"
@@ -35,8 +36,9 @@ type Test struct {
 }
 
 // New creates a new Test with a live Docker Postgres database and
-// a full HTTP handler stack using the TestAPIKey for authentication.
-func New(t *testing.T, testName string) *Test {
+// a full HTTP handler stack using the TestAPIKey for authentication. Automation
+// is on unless an option turns it off.
+func New(t *testing.T, testName string, opts ...func(*mux.Config)) *Test {
 	t.Helper()
 
 	db := dbtest.New(t, testName)
@@ -45,6 +47,11 @@ func New(t *testing.T, testName string) *Test {
 		Log:    db.Log,
 		DB:     db.DB,
 		APIKey: TestAPIKey,
+
+		Automation: true,
+	}
+	for _, opt := range opts {
+		opt(&cfg)
 	}
 
 	handler := mux.WebAPI(cfg,
@@ -65,6 +72,7 @@ func New(t *testing.T, testName string) *Test {
 		correctionapp.Routes{},
 		splitapp.Routes{},
 		reingestapp.Routes{},
+		recordingapp.Routes{},
 	)
 
 	return &Test{

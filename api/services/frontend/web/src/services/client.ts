@@ -47,8 +47,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const { method = 'GET', body, params } = options
   const url = buildUrl(path, params)
 
+  // A Blob, such as a recording, is sent as it is.
+  const isBlob = body instanceof Blob
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    'Content-Type': isBlob ? body.type || 'application/octet-stream' : 'application/json',
   }
 
   if (API_KEY) {
@@ -60,7 +62,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(url, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isBlob ? body : body !== undefined ? JSON.stringify(body) : undefined,
     })
   } catch {
     throw new ApiNetworkError('Failed to connect to API')

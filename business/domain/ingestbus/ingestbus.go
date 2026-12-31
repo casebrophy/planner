@@ -29,6 +29,7 @@ import (
 	"github.com/casebrophy/planner/business/types/clarificationkind"
 	"github.com/casebrophy/planner/business/types/contextkind"
 	"github.com/casebrophy/planner/business/types/rawinputsource"
+	"github.com/casebrophy/planner/business/types/rawinputstatus"
 	"github.com/casebrophy/planner/business/types/taskenergy"
 	"github.com/casebrophy/planner/business/types/taskpriority"
 	"github.com/casebrophy/planner/business/types/taskstatus"
@@ -93,6 +94,7 @@ type Business struct {
 	tagBus           *tagbus.Business
 	embeddingBus     *embeddingbus.Business
 	gapBus           GapDetector
+	inboxOnly        bool
 }
 
 // NewBusiness creates a new ingestion pipeline orchestrator.
@@ -134,8 +136,29 @@ func (b *Business) WithGapDetector(gap GapDetector) *Business {
 	return b
 }
 
+// WithInboxOnly makes captures wait in the inbox, whole, instead of being
+// queued for extraction and classification.
+func (b *Business) WithInboxOnly() *Business {
+	b.inboxOnly = true
+	return b
+}
+
+// captureStatus is the status new captures start in.
+func (b *Business) captureStatus() *rawinputstatus.Status {
+	status := rawinputstatus.Pending
+	if b.inboxOnly {
+		status = rawinputstatus.Inbox
+	}
+	return &status
+}
+
 // ProcessEmail runs the 10-step ingestion pipeline for an email.
 func (b *Business) ProcessEmail(ctx context.Context, rawContent string) error {
+	if b.inboxOnly {
+		_, err := b.EnqueueEmail(ctx, rawContent)
+		return err
+	}
+
 	// Step 1: Store raw_input
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Email,
@@ -618,9 +641,14 @@ func (b *Business) ProcessText(ctx context.Context, rawContent string) (IngestRe
 // EnqueueEmail stores a raw_input record for an email and returns its ID immediately.
 // The background worker will process it asynchronously.
 func (b *Business) EnqueueEmail(ctx context.Context, rawContent string) (uuid.UUID, error) {
+	if b.inboxOnly {
+		rawContent = readableEmail(rawContent)
+	}
+
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Email,
 		RawContent: rawContent,
+		Status:     b.captureStatus(),
 	})
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("enqueue email: %w", err)
@@ -634,6 +662,7 @@ func (b *Business) EnqueueText(ctx context.Context, rawContent string) (uuid.UUI
 	ri, err := b.rawInputBus.Create(ctx, rawinputbus.NewRawInput{
 		SourceType: rawinputsource.Voice,
 		RawContent: rawContent,
+		Status:     b.captureStatus(),
 	})
 	if err != nil {
 		return uuid.UUID{}, fmt.Errorf("enqueue text: %w", err)
@@ -1117,152 +1146,152 @@ func (b *Business) processTextInput(ctx context.Context, ri rawinputbus.RawInput
 
 		// Create tasks from this clause's action items
 		if !suppressedTypes["task"] {
-		for _, item := range cr.extraction.ActionItems {
-			priority := taskpriority.Medium
-			if item.Priority != "" {
-				if p, err := taskpriority.Parse(item.Priority); err == nil {
-					priority = p
+			for _, item := range cr.extraction.ActionItems {
+				priority := taskpriority.Medium
+				if item.Priority != "" {
+					if p, err := taskpriority.Parse(item.Priority); err == nil {
+						priority = p
+					}
 				}
-			}
 
-			// Channel 3 Description fallback: if item.Description is empty and matchedContextID exists,
-			// append the matched context's Description to the task Description
-			description := item.Description
-			if description == "" && matchedContextID != nil {
-				for _, c := range contexts {
-					if c.ID == *matchedContextID {
-						if c.Description != "" {
-							description = c.Description
+				// Channel 3 Description fallback: if item.Description is empty and matchedContextID exists,
+				// append the matched context's Description to the task Description
+				description := item.Description
+				if description == "" && matchedContextID != nil {
+					for _, c := range contexts {
+						if c.ID == *matchedContextID {
+							if c.Description != "" {
+								description = c.Description
+							}
+							break
 						}
-						break
+					}
+				}
+
+				nt := taskbus.NewTask{
+					Title:       item.Title,
+					Description: description,
+					Status:      taskstatus.Open,
+					Priority:    priority,
+					Energy:      taskenergy.Medium,
+					ContextID:   matchedContextID,
+					RawInputID:  &ri.ID,
+					Unconfirmed: unconfirmed,
+				}
+
+				task, err := b.taskBus.Create(ctx, nt)
+				if err != nil {
+					b.log.Error(ctx, "ingest", "msg", "failed to create task from text", "error", err, "title", item.Title)
+					failedSteps = append(failedSteps, fmt.Sprintf("task %q: %v", item.Title, err))
+				} else {
+					createdTaskIDs = append(createdTaskIDs, task.ID)
+					taskContent := item.Title
+					if item.Description != "" {
+						taskContent = item.Title + "\n" + item.Description
+					}
+					textGapTargets = append(textGapTargets, gapTarget{"task", task.ID, taskContent})
+					if b.embeddingBus != nil {
+						if err := b.embeddingBus.EmbedAndStore(ctx, "task", task.ID, taskContent); err != nil {
+							b.log.Error(ctx, "ingest", "msg", "failed to embed task", "error", err, "task_id", task.ID)
+						}
 					}
 				}
 			}
-
-			nt := taskbus.NewTask{
-				Title:       item.Title,
-				Description: description,
-				Status:      taskstatus.Open,
-				Priority:    priority,
-				Energy:      taskenergy.Medium,
-				ContextID:   matchedContextID,
-				RawInputID:  &ri.ID,
-				Unconfirmed: unconfirmed,
-			}
-
-			task, err := b.taskBus.Create(ctx, nt)
-			if err != nil {
-				b.log.Error(ctx, "ingest", "msg", "failed to create task from text", "error", err, "title", item.Title)
-				failedSteps = append(failedSteps, fmt.Sprintf("task %q: %v", item.Title, err))
-			} else {
-				createdTaskIDs = append(createdTaskIDs, task.ID)
-				taskContent := item.Title
-				if item.Description != "" {
-					taskContent = item.Title + "\n" + item.Description
-				}
-				textGapTargets = append(textGapTargets, gapTarget{"task", task.ID, taskContent})
-				if b.embeddingBus != nil {
-					if err := b.embeddingBus.EmbedAndStore(ctx, "task", task.ID, taskContent); err != nil {
-						b.log.Error(ctx, "ingest", "msg", "failed to embed task", "error", err, "task_id", task.ID)
-					}
-				}
-			}
-		}
 		} // end if suppressedType != "task"
 
 		// Create events from this clause's events
 		if !suppressedTypes["event"] {
-		for _, ev := range cr.extraction.Events {
-			startsAt, err := time.Parse(time.RFC3339, ev.StartsAt)
-			if err != nil {
-				startsAt, err = time.Parse("2006-01-02", ev.StartsAt)
+			for _, ev := range cr.extraction.Events {
+				startsAt, err := time.Parse(time.RFC3339, ev.StartsAt)
 				if err != nil {
-					b.log.Error(ctx, "ingest", "msg", "failed to parse event start time", "error", err, "starts_at", ev.StartsAt)
+					startsAt, err = time.Parse("2006-01-02", ev.StartsAt)
+					if err != nil {
+						b.log.Error(ctx, "ingest", "msg", "failed to parse event start time", "error", err, "starts_at", ev.StartsAt)
+						continue
+					}
+				}
+
+				endsAt := startsAt.Add(time.Hour)
+				if ev.EndsAt != "" {
+					if parsed, err := time.Parse(time.RFC3339, ev.EndsAt); err == nil {
+						endsAt = parsed
+					} else if parsed, err := time.Parse("2006-01-02", ev.EndsAt); err == nil {
+						endsAt = parsed
+					}
+				}
+
+				var location *string
+				if ev.Location != "" {
+					location = &ev.Location
+				}
+
+				event, err := b.eventBus.Create(ctx, eventbus.NewEvent{
+					Title:       ev.Title,
+					Description: ev.Description,
+					Location:    location,
+					StartsAt:    startsAt,
+					EndsAt:      endsAt,
+					AllDay:      ev.AllDay,
+					RawInputID:  &ri.ID,
+					ContextID:   matchedContextID,
+					Unconfirmed: unconfirmed || ev.IsAmbiguous,
+				})
+				if err != nil {
+					b.log.Error(ctx, "ingest", "msg", "failed to create event", "error", err, "title", ev.Title)
+					failedSteps = append(failedSteps, fmt.Sprintf("event %q: %v", ev.Title, err))
 					continue
 				}
-			}
-
-			endsAt := startsAt.Add(time.Hour)
-			if ev.EndsAt != "" {
-				if parsed, err := time.Parse(time.RFC3339, ev.EndsAt); err == nil {
-					endsAt = parsed
-				} else if parsed, err := time.Parse("2006-01-02", ev.EndsAt); err == nil {
-					endsAt = parsed
+				createdEventIDs = append(createdEventIDs, event.ID)
+				eventContent := fmt.Sprintf("Event: %s\nDescription: %s", ev.Title, ev.Description)
+				textGapTargets = append(textGapTargets, gapTarget{"event", event.ID, eventContent})
+				if b.embeddingBus != nil {
+					if err := b.embeddingBus.EmbedAndStore(ctx, "event", event.ID, eventContent); err != nil {
+						b.log.Error(ctx, "ingest", "msg", "failed to embed event", "error", err, "event_id", event.ID)
+					}
 				}
 			}
-
-			var location *string
-			if ev.Location != "" {
-				location = &ev.Location
-			}
-
-			event, err := b.eventBus.Create(ctx, eventbus.NewEvent{
-				Title:       ev.Title,
-				Description: ev.Description,
-				Location:    location,
-				StartsAt:    startsAt,
-				EndsAt:      endsAt,
-				AllDay:      ev.AllDay,
-				RawInputID:  &ri.ID,
-				ContextID:   matchedContextID,
-				Unconfirmed: unconfirmed || ev.IsAmbiguous,
-			})
-			if err != nil {
-				b.log.Error(ctx, "ingest", "msg", "failed to create event", "error", err, "title", ev.Title)
-				failedSteps = append(failedSteps, fmt.Sprintf("event %q: %v", ev.Title, err))
-				continue
-			}
-			createdEventIDs = append(createdEventIDs, event.ID)
-			eventContent := fmt.Sprintf("Event: %s\nDescription: %s", ev.Title, ev.Description)
-			textGapTargets = append(textGapTargets, gapTarget{"event", event.ID, eventContent})
-			if b.embeddingBus != nil {
-				if err := b.embeddingBus.EmbedAndStore(ctx, "event", event.ID, eventContent); err != nil {
-					b.log.Error(ctx, "ingest", "msg", "failed to embed event", "error", err, "event_id", event.ID)
-				}
-			}
-		}
 		} // end if suppressedType != "event"
 
 		// Create notes from this clause's notes
 		if !suppressedTypes["note"] {
-		for _, n := range cr.extraction.Notes {
-			nn := notebus.NewNote{
-				Content:     n.Content,
-				Source:      "voice",
-				RawInputID:  &ri.ID,
-				ContextID:   matchedContextID,
-				Unconfirmed: unconfirmed,
-			}
-
-			note, err := b.noteBus.Create(ctx, nn)
-			if err != nil {
-				b.log.Error(ctx, "ingest", "msg", "failed to create note", "error", err)
-				failedSteps = append(failedSteps, fmt.Sprintf("note: %v", err))
-				continue
-			}
-			createdNoteIDs = append(createdNoteIDs, note.ID)
-			textGapTargets = append(textGapTargets, gapTarget{"note", note.ID, note.Content})
-			if b.embeddingBus != nil {
-				if err := b.embeddingBus.EmbedAndStore(ctx, "note", note.ID, note.Content); err != nil {
-					b.log.Error(ctx, "ingest", "msg", "failed to embed note", "error", err, "note_id", note.ID)
+			for _, n := range cr.extraction.Notes {
+				nn := notebus.NewNote{
+					Content:     n.Content,
+					Source:      "voice",
+					RawInputID:  &ri.ID,
+					ContextID:   matchedContextID,
+					Unconfirmed: unconfirmed,
 				}
-			}
 
-			for _, tagName := range n.SuggestedTags {
-				tags, _ := b.tagBus.Query(ctx, tagbus.QueryFilter{Name: &tagName}, tagbus.DefaultOrderBy, page.New(1, 1))
-				var tagID uuid.UUID
-				if len(tags) > 0 {
-					tagID = tags[0].ID
-				} else {
-					newTag, err := b.tagBus.Create(ctx, tagbus.NewTag{Name: tagName})
-					if err != nil {
-						continue
+				note, err := b.noteBus.Create(ctx, nn)
+				if err != nil {
+					b.log.Error(ctx, "ingest", "msg", "failed to create note", "error", err)
+					failedSteps = append(failedSteps, fmt.Sprintf("note: %v", err))
+					continue
+				}
+				createdNoteIDs = append(createdNoteIDs, note.ID)
+				textGapTargets = append(textGapTargets, gapTarget{"note", note.ID, note.Content})
+				if b.embeddingBus != nil {
+					if err := b.embeddingBus.EmbedAndStore(ctx, "note", note.ID, note.Content); err != nil {
+						b.log.Error(ctx, "ingest", "msg", "failed to embed note", "error", err, "note_id", note.ID)
 					}
-					tagID = newTag.ID
 				}
-				_ = b.tagBus.AddToNote(ctx, note.ID, tagID)
+
+				for _, tagName := range n.SuggestedTags {
+					tags, _ := b.tagBus.Query(ctx, tagbus.QueryFilter{Name: &tagName}, tagbus.DefaultOrderBy, page.New(1, 1))
+					var tagID uuid.UUID
+					if len(tags) > 0 {
+						tagID = tags[0].ID
+					} else {
+						newTag, err := b.tagBus.Create(ctx, tagbus.NewTag{Name: tagName})
+						if err != nil {
+							continue
+						}
+						tagID = newTag.ID
+					}
+					_ = b.tagBus.AddToNote(ctx, note.ID, tagID)
+				}
 			}
-		}
 		} // end if suppressedType != "note"
 
 		allActionItems = append(allActionItems, cr.extraction.ActionItems...)

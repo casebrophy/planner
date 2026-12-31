@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import type { Note, NewNote, UpdateNote } from '@/types'
 import { useContextStore } from '@/stores/contextStore'
+import { features } from '@/config/features'
 
 const props = defineProps<{
   note?: Note | null
@@ -65,7 +66,7 @@ function handleSubmit() {
     </div>
 
     <div class="grid grid-cols-2 gap-4">
-      <div>
+      <div v-if="mode === 'edit'">
         <label class="block text-sm font-medium text-gray-300 mb-1">Source</label>
         <select
           v-model="source"
@@ -83,7 +84,7 @@ function handleSubmit() {
         </select>
       </div>
 
-      <div v-if="!lockedContextId">
+      <div v-if="features.contexts && !lockedContextId">
         <label class="block text-sm font-medium text-gray-300 mb-1">Context</label>
         <select
           v-model="contextId"

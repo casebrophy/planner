@@ -8,4 +8,5 @@ import (
 type QueryFilter struct {
 	Status     *rawinputstatus.Status
 	SourceType *rawinputsource.Source
+	Search     *string
 }

@@ -5,6 +5,7 @@ import { useTaskBoard } from '@/composables/useTaskBoard'
 import { useTaskStore } from '@/stores/taskStore'
 import { useContextStore } from '@/stores/contextStore'
 import { useTaskDrawer } from '@/composables/useTaskDrawer'
+import { features } from '@/config/features'
 import { ContextKindColors, ContextKindLabels, type ContextKind } from '@/types'
 import type { NewTask, UpdateTask } from '@/types'
 import PageHeader from '@/components/layout/PageHeader.vue'
@@ -38,7 +39,7 @@ const { open: openTaskDrawer } = useTaskDrawer()
 
 const showCreateForm = ref(false)
 const showClassify = ref(false)
-const groupByContext = ref(true)
+const groupByContext = ref(features.contexts)
 
 // Order by context_id when grouped so a context's tasks stay contiguous across
 // pages. Set synchronously during setup so useTaskBoard's onMounted fetch picks
@@ -46,7 +47,7 @@ const groupByContext = ref(true)
 taskStore.setOrder(groupByContext.value ? 'context_id' : 'created_at')
 
 onMounted(() => {
-  if (contextStore.items.length === 0) {
+  if (features.contexts && contextStore.items.length === 0) {
     contextStore.fetchList()
   }
   // Open drawer if navigated to /tasks/:id directly
@@ -115,6 +116,7 @@ function openTask(id: string) {
       <template #actions>
         <!-- Group toggle -->
         <button
+          v-if="features.contexts"
           class="px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors"
           :class="groupByContext
             ? 'bg-blue-600/20 text-blue-400 border-blue-600/40 hover:bg-blue-600/30'
@@ -124,6 +126,7 @@ function openTask(id: string) {
           {{ groupByContext ? 'Grouped' : 'Flat' }}
         </button>
         <button
+          v-if="features.classify"
           class="px-3 py-1.5 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-700 transition-colors"
           @click="showClassify = true"
         >

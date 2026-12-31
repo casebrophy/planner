@@ -142,6 +142,9 @@ Adding filter fields requires:
 - `noteapp/filter.go` — parseFilter() new query param
 - `notedb/filter.go` — applyFilter() new WHERE clause
 
+### ⚠ archived_at
+`archivedAt` in responses, `archived: true|false` in PUT. Queries leave archived rows out unless `include_archived=true` (`QueryFilter.IncludeArchived`). `admin archive` hides everything current, `admin archive --undo` brings it back, `--dry-run` only counts.
+
 ### ⚠ Order constants (notebus/order.go)
 Adding order fields requires:
 - `noteapp/order.go` — add to orderByFields map

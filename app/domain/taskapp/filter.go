@@ -79,5 +79,17 @@ func parseFilter(r *http.Request) (taskbus.QueryFilter, error) {
 		}
 	}
 
+	if v := r.URL.Query().Get("search"); v != "" {
+		filter.Search = &v
+	}
+
+	if v := r.URL.Query().Get("include_archived"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return taskbus.QueryFilter{}, fmt.Errorf("invalid include_archived value %q: %w", v, err)
+		}
+		filter.IncludeArchived = b
+	}
+
 	return filter, nil
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/casebrophy/planner/business/domain/clarificationbus/stores/clarificationdb"
 	"github.com/casebrophy/planner/business/domain/contextbus"
 	"github.com/casebrophy/planner/business/domain/contextbus/stores/contextdb"
-	"github.com/casebrophy/planner/business/domain/ingestbus/extractor"
 	"github.com/casebrophy/planner/business/domain/dailyplanbus"
 	"github.com/casebrophy/planner/business/domain/dailyplanbus/stores/dailyplandb"
 	"github.com/casebrophy/planner/business/domain/debriefbus"
@@ -19,6 +18,7 @@ import (
 	"github.com/casebrophy/planner/business/domain/emailbus/stores/emaildb"
 	"github.com/casebrophy/planner/business/domain/eventbus"
 	"github.com/casebrophy/planner/business/domain/eventbus/stores/eventdb"
+	"github.com/casebrophy/planner/business/domain/ingestbus/extractor"
 	"github.com/casebrophy/planner/business/domain/notebus"
 	"github.com/casebrophy/planner/business/domain/notebus/stores/notedb"
 	"github.com/casebrophy/planner/business/domain/observationbus"
@@ -74,7 +74,10 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	alStore := activitylogdb.NewStore(cfg.Log, cfg.DB)
 	alBus := activitylogbus.NewBusiness(cfg.Log, alStore)
 
-	dbBus := debriefbus.NewBusiness(cfg.Log, clBus, thBus)
+	var dbBus *debriefbus.Business
+	if cfg.Automation {
+		dbBus = debriefbus.NewBusiness(cfg.Log, clBus, thBus)
+	}
 
 	ext := extractor.NewClaudeCodeExtractor(cfg.ClaudeCLI)
 

@@ -27,5 +27,9 @@ func parseFilter(r *http.Request) (rawinputbus.QueryFilter, error) {
 		filter.SourceType = &s
 	}
 
+	if v := r.URL.Query().Get("search"); v != "" {
+		filter.Search = &v
+	}
+
 	return filter, nil
 }

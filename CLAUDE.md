@@ -15,6 +15,8 @@ Create a `.env` file at repo root (Makefile auto-includes via `-include .env`):
 | `PLANNER_DB_NAME` | `planner` | |
 | `PLANNER_DB_DISABLE_TLS` | `true` | |
 | `PLANNER_AUTH_API_KEY` | `devkey123` | Must match sidecar's key — see Sidecar section |
+| `PLANNER_WHISPER_URL` | | whisper.cpp server that transcribes recordings. Empty, recordings are kept without text. Needs `ffmpeg` installed |
+| `PLANNER_FEATURES_AUTOMATION` | `false` | Turns on background jobs, auto-classification and follow-up questions. Off, captures wait in the Inbox |
 
 ## Commands
 
@@ -97,13 +99,16 @@ business/domain/<name>bus/   # Business logic, domain types, Storer interface
 business/types/          # Enum types (taskstatus, taskpriority, taskenergy, contextstatus,
                          #   contextkind, contextoutcome, debriefstatus, recurrence,
                          #   observationkind, clarificationkind, clarificationstatus,
-                         #   rawinputsource, rawinputstatus, threadentrykind, threadsource)
+                         #   rawinputsource, rawinputstatus, threadentrykind, threadsource,
+                         #   recordingstatus)
 business/sdk/            # Shared SDK: order, page, migrate, sanitize, sqldb
   unitest/               # Unit test helpers
   dbtest/                # DB integration test helpers (real Postgres)
 foundation/web/          # HTTP framework: App, Handle(), HandlerFunc, Respond()
 foundation/logger/       # Structured logger
 foundation/claudecli/    # Claude Code CLI wrapper (used by sidecar)
+foundation/ffmpeg/       # Audio conversion through the ffmpeg command
+foundation/whisperclient/ # whisper.cpp server client (speech to text)
 foundation/docker/       # Docker helpers
 foundation/otel/         # OpenTelemetry setup
 app/sdk/errs/            # Error codes (InvalidArgument, NotFound, Internal, etc.) → HTTP status

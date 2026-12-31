@@ -43,6 +43,12 @@ const timeLabel = computed(() =>
       >
         {{ note.source }}
       </span>
+      <span
+        v-if="note.archivedAt"
+        class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-800 text-gray-400 border border-gray-700"
+      >
+        Archived
+      </span>
       <span class="text-xs text-gray-500">{{ timeLabel }}</span>
     </div>
   </div>

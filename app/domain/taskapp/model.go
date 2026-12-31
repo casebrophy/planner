@@ -38,6 +38,7 @@ type Task struct {
 	RecurrenceParentID *string  `json:"recurrenceParentId,omitempty"`
 	TrackOutcome       bool     `json:"trackOutcome"`
 	Unconfirmed        bool     `json:"unconfirmed"`
+	ArchivedAt         *string  `json:"archivedAt,omitempty"`
 }
 
 func (t Task) Encode() ([]byte, string, error) {
@@ -64,13 +65,13 @@ func (t Task) CompletionInfo() (mid.CompletionDetail, bool) {
 }
 
 type NewTask struct {
-	Title       string  `json:"title"`
-	Description string  `json:"description"`
-	ContextID   *string `json:"contextId"`
-	RawInputID  *string `json:"rawInputId"`
-	Priority    string  `json:"priority"`
-	Energy      string  `json:"energy"`
-	DurationMin *int    `json:"durationMin"`
+	Title          string  `json:"title"`
+	Description    string  `json:"description"`
+	ContextID      *string `json:"contextId"`
+	RawInputID     *string `json:"rawInputId"`
+	Priority       string  `json:"priority"`
+	Energy         string  `json:"energy"`
+	DurationMin    *int    `json:"durationMin"`
 	DueDate        *string `json:"dueDate"`
 	RecurrenceRule *string `json:"recurrenceRule"`
 }
@@ -90,6 +91,7 @@ type UpdateTask struct {
 	DebriefStatus      *string  `json:"debriefStatus"`
 	RecurrenceRule     *string  `json:"recurrenceRule"`
 	TrackOutcome       *bool    `json:"trackOutcome,omitempty"`
+	Archived           *bool    `json:"archived,omitempty"`
 }
 
 func ToAppTask(t taskbus.Task) Task {
@@ -139,6 +141,10 @@ func ToAppTask(t taskbus.Task) Task {
 	}
 	at.TrackOutcome = t.TrackOutcome
 	at.Unconfirmed = t.Unconfirmed
+	if t.ArchivedAt != nil {
+		s := t.ArchivedAt.Format(time.RFC3339)
+		at.ArchivedAt = &s
+	}
 
 	return at
 }
@@ -265,6 +271,7 @@ func toBusUpdateTask(ut UpdateTask) (taskbus.UpdateTask, error) {
 	but.ExpectedUpdateDays = ut.ExpectedUpdateDays
 	but.RecurrenceRule = ut.RecurrenceRule
 	but.TrackOutcome = ut.TrackOutcome
+	but.Archived = ut.Archived
 
 	if ut.BlockedReason != nil {
 		but.BlockedReason = ut.BlockedReason

@@ -46,15 +46,15 @@ func (b *Business) Create(ctx context.Context, nn NewNote) (Note, error) {
 	}
 
 	note := Note{
-		ID:         uuid.New(),
-		ContextID:  nn.ContextID,
-		TaskID:     nn.TaskID,
-		Content:    nn.Content,
+		ID:          uuid.New(),
+		ContextID:   nn.ContextID,
+		TaskID:      nn.TaskID,
+		Content:     nn.Content,
 		Source:      source,
 		RawInputID:  nn.RawInputID,
 		Unconfirmed: nn.Unconfirmed,
 		CreatedAt:   now,
-		UpdatedAt:  now,
+		UpdatedAt:   now,
 	}
 
 	if err := b.storer.Create(ctx, note); err != nil {
@@ -82,6 +82,13 @@ func (b *Business) Update(ctx context.Context, note Note, un UpdateNote) (Note, 
 	}
 	if un.Unconfirmed != nil {
 		note.Unconfirmed = *un.Unconfirmed
+	}
+	if un.Archived != nil {
+		note.ArchivedAt = nil
+		if *un.Archived {
+			now := time.Now()
+			note.ArchivedAt = &now
+		}
 	}
 
 	note.UpdatedAt = time.Now()

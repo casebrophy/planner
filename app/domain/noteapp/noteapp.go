@@ -58,10 +58,6 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.New(errs.InvalidArgument, err)
 	}
 
-	if bnn.ContextID == nil && bnn.TaskID == nil {
-		return errs.Newf(errs.InvalidArgument, "one of contextId or taskId is required")
-	}
-
 	var rawInputID *uuid.UUID
 	if a.rawinputBus != nil {
 		riContent, _ := json.Marshal(input)

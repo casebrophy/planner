@@ -31,7 +31,11 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 
 	clarStore := clarificationdb.NewStore(cfg.Log, cfg.DB)
 	clarBus := clarificationbus.NewBusiness(cfg.Log, clarStore)
-	debriefBus := debriefbus.NewBusiness(cfg.Log, clarBus, threadBus)
+
+	var debriefBus *debriefbus.Business
+	if cfg.Automation {
+		debriefBus = debriefbus.NewBusiness(cfg.Log, clarBus, threadBus)
+	}
 
 	alStore := activitylogdb.NewStore(cfg.Log, cfg.DB)
 	alBus := activitylogbus.NewBusiness(cfg.Log, alStore)

@@ -671,3 +671,38 @@ ALTER TABLE thread_entries DROP CONSTRAINT IF EXISTS thread_entries_subject_type
 ALTER TABLE thread_entries ADD CONSTRAINT thread_entries_subject_type_check CHECK (subject_type IN (
     'task', 'context', 'raw_input'
 ));
+
+-- Version: 1.48
+-- Description: Inbox-first capture and archiving.
+-- raw_inputs gains 'inbox' (captured, waiting for the user) and 'discarded' (deleted from the inbox, recoverable).
+-- Captures still queued for the old pipeline move to the inbox so they are not stranded when the worker is off.
+-- tasks and notes gain archived_at: archived rows are hidden from lists but stay searchable.
+ALTER TABLE raw_inputs DROP CONSTRAINT IF EXISTS raw_inputs_status_check;
+ALTER TABLE raw_inputs ADD CONSTRAINT raw_inputs_status_check CHECK (status IN ('pending', 'processing', 'processed', 'partial', 'failed', 'inbox', 'discarded'));
+
+UPDATE raw_inputs SET status = 'inbox'
+WHERE status IN ('pending', 'processing') AND source_type IN ('voice', 'manual', 'email') AND skip_classify = FALSE;
+
+ALTER TABLE tasks ADD COLUMN archived_at TIMESTAMPTZ NULL;
+ALTER TABLE notes ADD COLUMN archived_at TIMESTAMPTZ NULL;
+
+-- Version: 1.49
+-- Description: Voice recordings kept on the server.
+-- Each recording belongs to one inbox item. The audio itself is a file named after recording_id.
+-- transcript is what the transcriber wrote; raw_inputs.raw_content is what the user may have corrected.
+CREATE TABLE recordings (
+    recording_id    UUID        PRIMARY KEY,
+    raw_input_id    UUID        NOT NULL UNIQUE REFERENCES raw_inputs(raw_input_id) ON DELETE CASCADE,
+    content_type    TEXT        NOT NULL,
+    size_bytes      BIGINT      NOT NULL,
+    duration_ms     INT         NULL,
+    status          TEXT        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed')),
+    transcript      TEXT        NOT NULL DEFAULT '',
+    error           TEXT        NULL,
+    attempts        INT         NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMPTZ NULL,
+    created_at      TIMESTAMPTZ NOT NULL,
+    updated_at      TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX idx_recordings_pending ON recordings(created_at) WHERE status = 'pending';

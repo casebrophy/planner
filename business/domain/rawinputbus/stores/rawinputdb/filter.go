@@ -15,4 +15,8 @@ func applyFilter(filter rawinputbus.QueryFilter, data map[string]any, buf *bytes
 		buf.WriteString(" AND source_type = :filter_source_type")
 		data["filter_source_type"] = filter.SourceType.String()
 	}
+	if filter.Search != nil {
+		buf.WriteString(" AND raw_content ILIKE :search")
+		data["search"] = "%" + *filter.Search + "%"
+	}
 }

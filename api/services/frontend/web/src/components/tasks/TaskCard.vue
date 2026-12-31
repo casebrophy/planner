@@ -6,6 +6,7 @@ import type { Task } from '@/types'
 import { TaskStatus, TaskStatusLabels, StatusColors } from '@/types/enums'
 import { useContextStore } from '@/stores/contextStore'
 import { useTaskStore } from '@/stores/taskStore'
+import { features } from '@/config/features'
 import PriorityIndicator from '@/components/shared/PriorityIndicator.vue'
 import EnergyIndicator from '@/components/shared/EnergyIndicator.vue'
 
@@ -25,7 +26,7 @@ const taskStore = useTaskStore()
 const showStatusMenu = ref(false)
 
 const context = computed(() => {
-  if (!props.task.contextId) return null
+  if (!features.contexts || !props.task.contextId) return null
   return contextStore.contextById(props.task.contextId) ?? null
 })
 
@@ -165,8 +166,17 @@ async function selectStatus(status: string) {
           />
         </svg>
       </span>
+      <span
+        v-if="task.archivedAt"
+        class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-800 text-gray-400 border border-gray-700"
+      >
+        Archived
+      </span>
       <PriorityIndicator :priority="task.priority" />
-      <EnergyIndicator :energy="task.energy" />
+      <EnergyIndicator
+        v-if="features.energy"
+        :energy="task.energy"
+      />
       <span
         v-if="dueLabel"
         class="text-xs"

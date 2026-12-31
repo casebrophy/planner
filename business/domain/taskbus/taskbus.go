@@ -139,6 +139,13 @@ func (b *Business) Update(ctx context.Context, task Task, ut UpdateTask) (Task, 
 	if ut.Unconfirmed != nil {
 		task.Unconfirmed = *ut.Unconfirmed
 	}
+	if ut.Archived != nil {
+		task.ArchivedAt = nil
+		if *ut.Archived {
+			now := time.Now()
+			task.ArchivedAt = &now
+		}
+	}
 
 	task.UpdatedAt = time.Now()
 
@@ -189,20 +196,20 @@ func (b *Business) CreateNextRecurrence(ctx context.Context, task Task) (Task, e
 
 	now := time.Now()
 	next := Task{
-		ID:             uuid.New(),
-		ContextID:      task.ContextID,
-		Title:          task.Title,
-		Description:    task.Description,
-		Status:         taskstatus.Open,
-		Priority:       task.Priority,
-		Energy:         task.Energy,
-		DurationMin:    task.DurationMin,
-		DueDate:        &nextDue,
-		RecurrenceRule: task.RecurrenceRule,
+		ID:                 uuid.New(),
+		ContextID:          task.ContextID,
+		Title:              task.Title,
+		Description:        task.Description,
+		Status:             taskstatus.Open,
+		Priority:           task.Priority,
+		Energy:             task.Energy,
+		DurationMin:        task.DurationMin,
+		DueDate:            &nextDue,
+		RecurrenceRule:     task.RecurrenceRule,
 		RecurrenceParentID: &task.ID,
-		DebriefStatus:  debriefstatus.Pending,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		DebriefStatus:      debriefstatus.Pending,
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 
 	if err := b.storer.Create(ctx, next); err != nil {

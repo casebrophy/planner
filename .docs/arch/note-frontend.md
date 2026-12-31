@@ -2,6 +2,8 @@
 
 The note domain provides note creation, browsing, detail views, and task-scoped note management with context association, source tracking, tag management, and entity linking.
 
+> **Hidden by default:** parts of these screens are switched off in `config/features.ts` (contexts, energy, activity, threads, links, debrief, classify). Archived items show a label and a Restore button.
+
 ## Core Types
 
 ```typescript

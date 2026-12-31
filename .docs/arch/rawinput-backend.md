@@ -205,6 +205,16 @@ processing ✗ ResetForReprocess() — guard blocks reprocessing of items curren
 processing ✗ ResetForReingest() — guard blocks reingest of items currently being processed
 ```
 
+### Inbox statuses
+
+```
+capture → inbox → processed   (filed as a task or note)
+             ↓ ↑
+          discarded           (deleted, restorable)
+```
+
+With `PLANNER_FEATURES_AUTOMATION` off (the default), captures of every kind stop at `inbox` and the worker below does not run. The pending → processing flow applies only when it is on.
+
 ## Async Processing Flow
 
 ```
@@ -222,13 +232,24 @@ Manual: POST /raw-inputs/{id}/reprocess → ResetForReprocess()
 
 | Method | Path | Handler |
 |--------|------|---------|
-| GET | /api/v1/raw-inputs | queryAll — filters: status, source_type; orderBy: created_at, status |
+| GET | /api/v1/raw-inputs | queryAll — filters: status, source_type, search; orderBy: created_at, status |
 | GET | /api/v1/raw-inputs/{raw_input_id} | queryByID |
+| POST | /api/v1/raw-inputs | create — `{content}`; saved whole with status `inbox` |
+| PUT | /api/v1/raw-inputs/{raw_input_id} | update — `{content}`; corrects the text while the item is in the inbox |
+| POST | /api/v1/raw-inputs/{raw_input_id}/file | file — `{kind: task\|note, title, description, dueDate, content, keep}`; creates the task or note and moves the item to `processed` in one transaction, unless `keep` |
+| POST | /api/v1/raw-inputs/{raw_input_id}/discard | discard — `inbox` → `discarded` |
+| POST | /api/v1/raw-inputs/{raw_input_id}/restore | restore — `discarded` → `inbox` |
 | POST | /api/v1/raw-inputs/{raw_input_id}/reprocess | reprocess — resets to pending, clears retry state |
 
 All routes require `X-API-Key` header authentication.
 
 ## Migration History
+
+### v1.49: Recordings
+Adds the `recordings` table, one row per recorded raw input. See recording-backend.md.
+
+### v1.48: Inbox and archive
+Allows status `inbox` and `discarded`, moves unprocessed captures to `inbox`, and adds `archived_at` to `tasks` and `notes`.
 
 ### v1.38: Add reingest tracking fields
 ```sql

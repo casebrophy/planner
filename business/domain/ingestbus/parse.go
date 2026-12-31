@@ -150,3 +150,17 @@ func parseEmailEntity(entity *message.Entity) (ParsedEmail, error) {
 
 	return parsed, nil
 }
+
+// readableEmail reduces a raw RFC 5322 message to its subject and text body for
+// the inbox. If the message can't be parsed the raw content is kept, so nothing is lost.
+func readableEmail(rawContent string) string {
+	parsed, err := parseEmail(rawContent)
+	if err != nil {
+		return rawContent
+	}
+	content := strings.TrimSpace(parsed.Subject + "\n\n" + strings.TrimSpace(parsed.BodyText))
+	if strings.TrimSpace(parsed.BodyText) == "" || content == "" {
+		return rawContent
+	}
+	return content
+}

@@ -1,6 +1,6 @@
 import { request } from './client'
 import { createCRUDService } from './createCRUDService'
-import type { RawInput } from '@/types/rawinput'
+import type { RawInput, FileRequest, FileResult } from '@/types/rawinput'
 import type { QueryResult } from '@/types/query'
 
 interface RawInputListParams {
@@ -9,6 +9,7 @@ interface RawInputListParams {
   status?: string
   sourceType?: string
   orderBy?: string
+  search?: string
 }
 
 type NewRawInput = { sourceType: string; rawContent: string }
@@ -33,6 +34,7 @@ export const rawinputService = {
     if (params.status) queryParams.status = params.status
     if (params.sourceType) queryParams.source_type = params.sourceType
     if (params.orderBy) queryParams.orderBy = params.orderBy
+    if (params.search) queryParams.search = params.search
 
     const res = await request<{ items: RawInput[]; total: number; page: number; rowsPerPage: number }>(
       '/api/v1/raw-inputs',
@@ -43,5 +45,25 @@ export const rawinputService = {
 
   async reprocess(id: string): Promise<RawInput> {
     return request<RawInput>(`/api/v1/raw-inputs/${id}/reprocess`, { method: 'POST' })
+  },
+
+  async capture(content: string): Promise<RawInput> {
+    return request<RawInput>('/api/v1/raw-inputs', { method: 'POST', body: { content } })
+  },
+
+  async update(id: string, content: string): Promise<RawInput> {
+    return request<RawInput>(`/api/v1/raw-inputs/${id}`, { method: 'PUT', body: { content } })
+  },
+
+  async file(id: string, data: FileRequest): Promise<FileResult> {
+    return request<FileResult>(`/api/v1/raw-inputs/${id}/file`, { method: 'POST', body: data })
+  },
+
+  async discard(id: string): Promise<RawInput> {
+    return request<RawInput>(`/api/v1/raw-inputs/${id}/discard`, { method: 'POST' })
+  },
+
+  async restore(id: string): Promise<RawInput> {
+    return request<RawInput>(`/api/v1/raw-inputs/${id}/restore`, { method: 'POST' })
   },
 }

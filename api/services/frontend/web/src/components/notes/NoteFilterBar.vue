@@ -2,6 +2,7 @@
 import { ref, watch, onMounted } from 'vue'
 import type { NoteFilter } from '@/types'
 import { useContextStore } from '@/stores/contextStore'
+import { features } from '@/config/features'
 
 const props = defineProps<{
   filter: NoteFilter
@@ -66,6 +67,7 @@ function clear() {
     </select>
 
     <select
+      v-if="features.contexts"
       v-model="contextId"
       class="bg-gray-800 border border-gray-700 text-gray-300 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500"
     >

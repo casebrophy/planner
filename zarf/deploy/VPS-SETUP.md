@@ -145,6 +145,9 @@ server {
     listen 80;
     server_name api.yourdomain.com;
 
+    # Voice recordings. The default of 1 MB is only a few minutes.
+    client_max_body_size 200m;
+
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -173,6 +176,9 @@ sudo tee /etc/nginx/sites-available/planner-app << 'NGINX'
 server {
     listen 80;
     server_name app.yourdomain.com;
+
+    # Voice recordings. The default of 1 MB is only a few minutes.
+    client_max_body_size 200m;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -257,12 +263,17 @@ sudo systemctl start planner-backup.service
 ls -la /opt/planner/backups/
 ```
 
+Voice recordings are copied to `/opt/planner/backups/recordings/` by the same job. They are not purged.
+
 ### Restore from Backup
 
 ```bash
 cd /opt/planner
 gunzip -c backups/planner_YYYYMMDD_HHMMSS.sql.gz | \
   docker compose -f zarf/compose/docker-compose.yml exec -T db psql -U planner planner
+
+# Recordings
+docker compose -f zarf/compose/docker-compose.yml cp backups/recordings/. backend:/data/recordings/
 ```
 
 ---
@@ -276,6 +287,16 @@ After completing all steps:
 - [ ] `journalctl -u planner-deploy -f` shows the timer running every 60s
 - [ ] Push a commit to main → wait 60s → VPS deploys automatically
 - [ ] `systemctl list-timers | grep planner` shows the timer active
+
+## Transcription
+
+The `whisper` container turns recordings into text on this server. It downloads its model on first start.
+
+`PLANNER_WHISPER_MODEL` in `.env` picks the model. The default, `small-q5_1`, suits a small VPS. `large-v3-turbo-q5_0` is more accurate and needs more memory and time. `PLANNER_WHISPER_LANGUAGE` is `en` by default, or `auto`.
+
+```bash
+docker compose -f zarf/compose/docker-compose.yml logs -f whisper
+```
 
 ## Ongoing maintenance
 

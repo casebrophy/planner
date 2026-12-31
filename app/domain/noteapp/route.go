@@ -30,7 +30,7 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	clBus := clarificationbus.NewBusiness(cfg.Log, clStore)
 
 	var ext extractor.Extractor
-	if cfg.ClaudeCLI != nil {
+	if cfg.Automation && cfg.ClaudeCLI != nil {
 		claudeExt := extractor.NewClaudeCodeExtractor(cfg.ClaudeCLI)
 		ext = claudeExt
 		if cfg.OllamaEnabled && cfg.OllamaClient != nil {

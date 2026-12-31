@@ -7,4 +7,6 @@ type QueryFilter struct {
 	TaskID    *uuid.UUID
 	Source    *string
 	Search    *string
+
+	IncludeArchived bool
 }

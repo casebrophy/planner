@@ -8,6 +8,7 @@ export interface Note {
   createdAt: string
   updatedAt: string
   unconfirmed?: boolean
+  archivedAt?: string
 }
 
 export interface NewNote {
@@ -22,6 +23,7 @@ export interface UpdateNote {
   taskId?: string
   content?: string
   source?: string
+  archived?: boolean
 }
 
 export interface NoteFilter {
@@ -29,4 +31,5 @@ export interface NoteFilter {
   taskId?: string
   source?: string
   search?: string
+  includeArchived?: boolean
 }
