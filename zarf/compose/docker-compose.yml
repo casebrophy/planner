@@ -95,8 +95,8 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: planner-ollama
-    ports:
-      - "11434:11434"
+    # Not published on the host: the backend reaches it as ollama:11434, and the
+    # host may run an Ollama of its own on that port.
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
