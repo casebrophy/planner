@@ -50,6 +50,7 @@ services:
       PLANNER_RECORDINGS_DIR: "/data/recordings"
       PLANNER_WHISPER_URL: "http://whisper:8080"
       PLANNER_WHISPER_LANGUAGE: "${PLANNER_WHISPER_LANGUAGE:-en}"
+      PLANNER_WHISPER_TIMEOUT: "${PLANNER_WHISPER_TIMEOUT:-2h}"
     volumes:
       - recordings:/data/recordings
       - "${HOME}/.claude:/home/planner/.claude:ro"
@@ -113,7 +114,9 @@ services:
   # temporary name so that a broken download is never mistaken for a model. The
   # planner works without this service: recordings wait until it answers.
   whisper:
-    image: ghcr.io/ggml-org/whisper.cpp:main
+    build:
+      context: ../..
+      dockerfile: zarf/docker/Dockerfile.whisper
     command:
       - |
         set -e
@@ -126,7 +129,7 @@ services:
         fi
         exec whisper-server --host 0.0.0.0 --port 8080 --model "$$model"
     environment:
-      WHISPER_MODEL: "${PLANNER_WHISPER_MODEL:-small-q5_1}"
+      WHISPER_MODEL: "${PLANNER_WHISPER_MODEL:-base-q5_1}"
     volumes:
       - whisper-models:/models
     healthcheck:

@@ -292,7 +292,7 @@ After completing all steps:
 
 The `whisper` container turns recordings into text on this server. It downloads its model on first start.
 
-`PLANNER_WHISPER_MODEL` in `.env` picks the model. The default, `small-q5_1`, suits a small VPS. `large-v3-turbo-q5_0` is more accurate and needs more memory and time. `PLANNER_WHISPER_LANGUAGE` is `en` by default, or `auto`.
+`PLANNER_WHISPER_MODEL` in `.env` picks the model. The default, `base-q5_1`, keeps up on a server without AVX2 (check with `grep -c avx2 /proc/cpuinfo`). With AVX2, `small-q5_1` is more accurate, and `large-v3-turbo-q5_0` more so if there is memory and time for it. `PLANNER_WHISPER_LANGUAGE` is `en` by default, or `auto`.
 
 ```bash
 docker compose -f zarf/compose/docker-compose.yml logs -f whisper
