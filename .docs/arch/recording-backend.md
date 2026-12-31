@@ -55,5 +55,5 @@ Both Go servers allow 10 minutes for a request (`PLANNER_WEB_READTIMEOUT`, `PLAN
 | `PLANNER_RECORDINGS_DIR` | `recordings` | `/data/recordings` volume in Docker |
 | `PLANNER_WHISPER_URL` | empty | Empty: recordings are kept and playable, without text |
 | `PLANNER_WHISPER_LANGUAGE` | `en` | or `auto` |
-| `PLANNER_WHISPER_TIMEOUT` | `30m` | per recording |
-| `PLANNER_WHISPER_MODEL` | `small-q5_1` | Docker Compose only |
+| `PLANNER_WHISPER_TIMEOUT` | `30m` | per recording; Docker Compose sets `2h` |
+| `PLANNER_WHISPER_MODEL` | `base-q5_1` | Docker Compose only |

@@ -1,0 +1,37 @@
+# The ready-made whisper.cpp image only runs on processors with AVX2 and crashes on
+# others. This build carries one library per processor generation and loads the
+# best one the server supports when it starts.
+FROM ubuntu:24.04 AS build
+ARG WHISPER_VERSION=v1.9.6
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential ca-certificates cmake git && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch ${WHISPER_VERSION} https://github.com/ggml-org/whisper.cpp /src
+
+RUN cmake -S /src -B /build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=ON \
+        -DGGML_NATIVE=OFF \
+        -DGGML_BACKEND_DL=ON \
+        -DGGML_CPU_ALL_VARIANTS=ON \
+        -DWHISPER_BUILD_TESTS=OFF \
+        -DCMAKE_BUILD_RPATH='$ORIGIN' && \
+    cmake --build /build --target whisper-server --parallel "$(nproc)" && \
+    mkdir /out && \
+    cp /build/bin/whisper-server /out/ && \
+    find /build -name '*.so*' -exec cp -Pn {} /out/ ';'
+
+# Runtime stage
+FROM ubuntu:24.04
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /out /app/bin
+COPY --from=build /src/models/download-ggml-model.sh /app/models/download-ggml-model.sh
+
+ENV PATH=/app/bin:$PATH
+EXPOSE 8080
+ENTRYPOINT ["bash", "-c"]
