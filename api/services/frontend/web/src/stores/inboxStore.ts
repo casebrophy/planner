@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useToastStore } from './toastStore'
 import { rawinputService } from '@/services/rawinputService'
+import { recordingService } from '@/services/recordingService'
 import type { RawInput, FileRequest } from '@/types/rawinput'
 
 export const useInboxStore = defineStore('inbox', () => {
@@ -64,6 +65,31 @@ export const useInboxStore = defineStore('inbox', () => {
     }
   }
 
+  function replaceLocal(item: RawInput) {
+    const idx = items.value.findIndex((i) => i.id === item.id)
+    if (idx !== -1) items.value[idx] = item
+  }
+
+  async function updateContent(id: string, content: string) {
+    try {
+      replaceLocal(await rawinputService.update(id, content))
+    } catch (e) {
+      fail(e, 'Failed to save the text')
+      throw e
+    }
+  }
+
+  async function transcribeAgain(item: RawInput) {
+    if (!item.recording) return
+    try {
+      const { status, error } = await recordingService.transcribe(item.recording.id)
+      replaceLocal({ ...item, recording: { ...item.recording, status, error } })
+    } catch (e) {
+      fail(e, 'Failed to start transcribing')
+      throw e
+    }
+  }
+
   async function file(id: string, data: FileRequest) {
     try {
       const result = await rawinputService.file(id, data)
@@ -108,6 +134,8 @@ export const useInboxStore = defineStore('inbox', () => {
     fetchList,
     setPage,
     capture,
+    updateContent,
+    transcribeAgain,
     file,
     discard,
     undoDiscard,

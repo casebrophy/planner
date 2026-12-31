@@ -34,6 +34,10 @@ func (a *App) Handle(method string, path string, handler HandlerFunc, mw ...MidF
 	a.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		resp := handler(ctx, r)
+		if s, ok := resp.(Streamer); ok {
+			s.Stream(w, r)
+			return
+		}
 		if err := Respond(ctx, w, resp); err != nil {
 			a.log.Error(ctx, "respond error", "error", err)
 		}

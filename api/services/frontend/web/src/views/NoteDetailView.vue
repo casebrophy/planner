@@ -7,6 +7,7 @@ import { useContextStore } from '@/stores/contextStore'
 import { useEntityLinkStore } from '@/stores/entityLinkStore'
 import { useNoteStore } from '@/stores/noteStore'
 import { useRelatedByContext } from '@/composables/useRelatedByContext'
+import SourceRecording from '@/components/shared/SourceRecording.vue'
 import { features } from '@/config/features'
 import NoteForm from '@/components/notes/NoteForm.vue'
 import TagList from '@/components/tags/TagList.vue'
@@ -247,6 +248,8 @@ async function handleCreateTag(name: string) {
             <span class="text-gray-300">{{ new Date(note.updatedAt).toLocaleString() }}</span>
           </div>
         </div>
+
+        <SourceRecording :raw-input-id="note.rawInputId" />
 
         <!-- Tags -->
         <div class="mt-6">

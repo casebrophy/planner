@@ -8,20 +8,27 @@ import { ref, onMounted } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { usePolling } from '@/composables/usePolling'
 import { useInboxStore } from '@/stores/inboxStore'
+import { useRecordingStore } from '@/stores/recordingStore'
 
 const collapsed = ref(false)
 const isMobile = useMediaQuery('(max-width: 767px)')
 const { isOpen: drawerOpen, taskId: drawerTaskId, close: closeDrawer } = useTaskDrawer()
 const inboxStore = useInboxStore()
+const recordingStore = useRecordingStore()
 
 onMounted(() => {
   const saved = localStorage.getItem('sidebar-collapsed')
   if (saved !== null) collapsed.value = saved === 'true'
   inboxStore.fetchList()
+  recordingStore.load()
 })
 
-// Keeps the inbox and its count fresh on every screen.
-usePolling(() => inboxStore.fetchList())
+// Keeps the inbox and its count fresh on every screen, and sends recordings that
+// could not be uploaded before.
+usePolling(() => {
+  inboxStore.fetchList()
+  recordingStore.flush()
+})
 
 function toggleSidebar() {
   collapsed.value = !collapsed.value

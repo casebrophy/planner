@@ -20,6 +20,7 @@ export interface Task {
   trackOutcome?: boolean
   unconfirmed?: boolean
   archivedAt?: string
+  rawInputId?: string
 }
 
 export interface NewTask {

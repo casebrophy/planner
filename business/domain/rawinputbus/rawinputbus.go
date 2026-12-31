@@ -17,6 +17,7 @@ import (
 
 type Storer interface {
 	Create(ctx context.Context, ri RawInput) error
+	CreateWithTx(ctx context.Context, tx sqlx.ExtContext, ri RawInput) error
 	Update(ctx context.Context, ri RawInput) error
 	Query(ctx context.Context, filter QueryFilter, orderBy order.By, page page.Page) ([]RawInput, error)
 	Count(ctx context.Context, filter QueryFilter) (int, error)
@@ -26,6 +27,7 @@ type Storer interface {
 	ResetForReingest(ctx context.Context, id uuid.UUID) (RawInput, error)
 	UpdateSourceEntity(ctx context.Context, id uuid.UUID, entityID uuid.UUID, entityKind string) error
 	Transition(ctx context.Context, id uuid.UUID, from rawinputstatus.Status, to rawinputstatus.Status) (RawInput, error)
+	UpdateContent(ctx context.Context, id uuid.UUID, content string) (RawInput, error)
 	FileWithTx(ctx context.Context, tx sqlx.ExtContext, id uuid.UUID, to rawinputstatus.Status, entityID uuid.UUID, entityKind string) (RawInput, error)
 }
 
@@ -39,12 +41,29 @@ func NewBusiness(log *logger.Logger, storer Storer) *Business {
 }
 
 func (b *Business) Create(ctx context.Context, nri NewRawInput) (RawInput, error) {
+	ri := newRawInput(nri)
+	if err := b.storer.Create(ctx, ri); err != nil {
+		return RawInput{}, fmt.Errorf("create: %w", err)
+	}
+	return ri, nil
+}
+
+// CreateWithTx creates a raw input as part of a larger transaction.
+func (b *Business) CreateWithTx(ctx context.Context, tx sqlx.ExtContext, nri NewRawInput) (RawInput, error) {
+	ri := newRawInput(nri)
+	if err := b.storer.CreateWithTx(ctx, tx, ri); err != nil {
+		return RawInput{}, fmt.Errorf("create with tx: %w", err)
+	}
+	return ri, nil
+}
+
+func newRawInput(nri NewRawInput) RawInput {
 	now := time.Now()
 	status := rawinputstatus.Pending
 	if nri.Status != nil {
 		status = *nri.Status
 	}
-	ri := RawInput{
+	return RawInput{
 		ID:               uuid.New(),
 		SourceType:       nri.SourceType,
 		Status:           status,
@@ -56,10 +75,6 @@ func (b *Business) Create(ctx context.Context, nri NewRawInput) (RawInput, error
 		SkipClassify:     nri.SkipClassify,
 		ReingestMode:     nri.ReingestMode,
 	}
-	if err := b.storer.Create(ctx, ri); err != nil {
-		return RawInput{}, fmt.Errorf("create: %w", err)
-	}
-	return ri, nil
 }
 
 func (b *Business) Update(ctx context.Context, ri RawInput, uri UpdateRawInput) (RawInput, error) {
@@ -282,6 +297,16 @@ func (b *Business) FileWithTx(ctx context.Context, tx sqlx.ExtContext, id uuid.U
 	ri, err := b.storer.FileWithTx(ctx, tx, id, to, entityID, entityKind)
 	if err != nil {
 		return RawInput{}, fmt.Errorf("file with tx[%s]: %w", id, err)
+	}
+	return ri, nil
+}
+
+// UpdateContent replaces the text of an item that is still in the inbox, for fixing
+// a bad transcription before filing it.
+func (b *Business) UpdateContent(ctx context.Context, id uuid.UUID, content string) (RawInput, error) {
+	ri, err := b.storer.UpdateContent(ctx, id, content)
+	if err != nil {
+		return RawInput{}, fmt.Errorf("update content[%s]: %w", id, err)
 	}
 	return ri, nil
 }

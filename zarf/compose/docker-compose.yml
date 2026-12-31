@@ -47,7 +47,11 @@ services:
       PLANNER_OLLAMA_ENABLED: "${PLANNER_OLLAMA_ENABLED:-true}"
       PLANNER_FEATURES_AUTOMATION: "${PLANNER_FEATURES_AUTOMATION:-false}"
       PLANNER_SIDECAR_URL: "http://host.docker.internal:9090"
+      PLANNER_RECORDINGS_DIR: "/data/recordings"
+      PLANNER_WHISPER_URL: "http://whisper:8080"
+      PLANNER_WHISPER_LANGUAGE: "${PLANNER_WHISPER_LANGUAGE:-en}"
     volumes:
+      - recordings:/data/recordings
       - "${HOME}/.claude:/home/planner/.claude:ro"
       - "${HOME}/.claude.json:/home/planner/.claude.json:ro"
     healthcheck:
@@ -105,6 +109,40 @@ services:
       - 1.1.1.1
     restart: unless-stopped
 
+  # Turns recordings into text. The model is downloaded on first start, under a
+  # temporary name so that a broken download is never mistaken for a model. The
+  # planner works without this service: recordings wait until it answers.
+  whisper:
+    image: ghcr.io/ggml-org/whisper.cpp:main
+    command:
+      - |
+        set -e
+        model="/models/ggml-$$WHISPER_MODEL.bin"
+        if [ ! -f "$$model" ]; then
+          rm -rf /models/download
+          mkdir -p /models/download
+          /app/models/download-ggml-model.sh "$$WHISPER_MODEL" /models/download
+          mv "/models/download/ggml-$$WHISPER_MODEL.bin" "$$model"
+        fi
+        exec whisper-server --host 0.0.0.0 --port 8080 --model "$$model"
+    environment:
+      WHISPER_MODEL: "${PLANNER_WHISPER_MODEL:-small-q5_1}"
+    volumes:
+      - whisper-models:/models
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10m
+    mem_limit: 3g
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 volumes:
   pgdata:
   ollama-data:
+  recordings:
+  whisper-models:

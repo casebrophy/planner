@@ -26,6 +26,13 @@ if [ ! -s "$BACKUP_FILE" ]; then
     exit 1
 fi
 
+# Recordings never change, so one copy of each is enough. It is not purged.
+echo "=== Copying recordings ==="
+mkdir -p "$BACKUP_DIR/recordings"
+if ! $COMPOSE cp backend:/data/recordings/. "$BACKUP_DIR/recordings/"; then
+    echo "WARNING: Recordings were not copied"
+fi
+
 echo "=== Purging backups older than 7 days ==="
 find "$BACKUP_DIR" -name "planner_*.sql.gz" -mtime +7 -delete
 

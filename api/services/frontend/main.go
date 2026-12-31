@@ -37,8 +37,9 @@ func run(log *logger.Logger) error {
 	cfg := struct {
 		Web struct {
 			Host            string        `conf:"default:0.0.0.0:3000"`
-			ReadTimeout     time.Duration `conf:"default:5s"`
-			WriteTimeout    time.Duration `conf:"default:10s"`
+			HeaderTimeout   time.Duration `conf:"default:5s"`
+			ReadTimeout     time.Duration `conf:"default:10m"`
+			WriteTimeout    time.Duration `conf:"default:10m"`
 			IdleTimeout     time.Duration `conf:"default:120s"`
 			ShutdownTimeout time.Duration `conf:"default:20s"`
 		}
@@ -86,12 +87,13 @@ func run(log *logger.Logger) error {
 	}
 
 	srv := http.Server{
-		Addr:         cfg.Web.Host,
-		Handler:      handler,
-		ReadTimeout:  cfg.Web.ReadTimeout,
-		WriteTimeout: cfg.Web.WriteTimeout,
-		IdleTimeout:  cfg.Web.IdleTimeout,
-		ErrorLog:     logger.NewStdLogger(log, logger.LevelError),
+		Addr:              cfg.Web.Host,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.Web.HeaderTimeout,
+		ReadTimeout:       cfg.Web.ReadTimeout,
+		WriteTimeout:      cfg.Web.WriteTimeout,
+		IdleTimeout:       cfg.Web.IdleTimeout,
+		ErrorLog:          logger.NewStdLogger(log, logger.LevelError),
 	}
 
 	serverErrors := make(chan error, 1)
@@ -124,7 +126,7 @@ func run(log *logger.Logger) error {
 // ----------------------------------------------------------------------------
 
 const (
-	cookieName  = "planner_session"
+	cookieName   = "planner_session"
 	cookieMaxAge = 30 * 24 * 60 * 60 // 30 days in seconds
 )
 

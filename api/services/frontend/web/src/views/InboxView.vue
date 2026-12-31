@@ -1,40 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useInboxStore } from '@/stores/inboxStore'
 import { usePagination } from '@/composables/usePagination'
 import PageHeader from '@/components/layout/PageHeader.vue'
+import InboxCapture from '@/components/inbox/InboxCapture.vue'
 import InboxItem from '@/components/inbox/InboxItem.vue'
 import LoadingSpinner from '@/components/shared/LoadingSpinner.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import Pagination from '@/components/shared/Pagination.vue'
-import type { FileRequest } from '@/types/rawinput'
+import type { FileRequest, RawInput } from '@/types/rawinput'
+
+const TRANSCRIBING_POLL_MS = 3000
 
 const store = useInboxStore()
 const { items, total, page, rowsPerPage, loading, lastDiscarded } = storeToRefs(store)
 const pagination = usePagination(page, rowsPerPage, total)
 
-const draft = ref('')
-const saving = ref(false)
 const busyId = ref<string | null>(null)
 
 const subtitle = computed(() => (total.value === 1 ? '1 item to sort' : `${total.value} items to sort`))
 
 onMounted(() => store.fetchList())
 
-async function handleCapture() {
-  const content = draft.value.trim()
-  if (!content || saving.value) return
-  saving.value = true
-  try {
-    await store.capture(content)
-    draft.value = ''
-  } catch {
-    // The store shows the error. Keep the draft so the text isn't lost.
-  } finally {
-    saving.value = false
-  }
-}
+// Transcribing takes a moment, so look more often while something is on its way.
+const timer = setInterval(() => {
+  if (!document.hidden && items.value.some((i) => i.recording?.status === 'pending')) store.fetchList()
+}, TRANSCRIBING_POLL_MS)
+onUnmounted(() => clearInterval(timer))
 
 async function withBusy(id: string, fn: () => Promise<unknown>) {
   busyId.value = id
@@ -55,6 +48,14 @@ function handleDiscard(id: string) {
   withBusy(id, () => store.discard(id))
 }
 
+function handleUpdate(id: string, content: string) {
+  withBusy(id, () => store.updateContent(id, content))
+}
+
+function handleTranscribe(item: RawInput) {
+  withBusy(item.id, () => store.transcribeAgain(item))
+}
+
 async function handleUndo() {
   await store.undoDiscard().catch(() => {})
 }
@@ -68,33 +69,13 @@ async function handleUndo() {
     />
 
     <div class="p-6 space-y-4 max-w-3xl">
-      <form
-        class="flex items-end gap-3"
-        @submit.prevent="handleCapture"
-      >
-        <textarea
-          v-model="draft"
-          rows="2"
-          aria-label="Add to the Inbox"
-          placeholder="What's on your mind?"
-          class="flex-1 bg-gray-900 border border-gray-800 text-gray-100 text-sm rounded-lg px-3 py-2 placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none"
-          @keydown.enter.meta.prevent="handleCapture"
-          @keydown.enter.ctrl.prevent="handleCapture"
-        />
-        <button
-          type="submit"
-          class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          :disabled="saving || !draft.trim()"
-        >
-          Add
-        </button>
-      </form>
+      <InboxCapture />
 
       <div
         v-if="lastDiscarded"
         class="flex items-center justify-between gap-3 bg-gray-800/60 border border-gray-700 rounded-lg px-4 py-2 text-sm text-gray-300"
       >
-        <span class="truncate">Deleted "{{ lastDiscarded.rawContent }}"</span>
+        <span class="truncate">Deleted {{ lastDiscarded.rawContent ? `"${lastDiscarded.rawContent}"` : 'a recording' }}</span>
         <button
           class="shrink-0 font-medium text-blue-400 hover:text-blue-300 transition-colors"
           @click="handleUndo"
@@ -117,6 +98,8 @@ async function handleUndo() {
         :item="item"
         :busy="busyId === item.id"
         @file="handleFile(item.id, $event)"
+        @update="handleUpdate(item.id, $event)"
+        @transcribe="handleTranscribe(item)"
         @discard="handleDiscard(item.id)"
       />
 

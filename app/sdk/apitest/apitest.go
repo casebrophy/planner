@@ -18,6 +18,7 @@ import (
 	"github.com/casebrophy/planner/app/domain/noteapp"
 	"github.com/casebrophy/planner/app/domain/observationapp"
 	"github.com/casebrophy/planner/app/domain/rawinputapp"
+	"github.com/casebrophy/planner/app/domain/recordingapp"
 	"github.com/casebrophy/planner/app/domain/reingestapp"
 	"github.com/casebrophy/planner/app/domain/splitapp"
 	"github.com/casebrophy/planner/app/domain/tagapp"
@@ -71,6 +72,7 @@ func New(t *testing.T, testName string, opts ...func(*mux.Config)) *Test {
 		correctionapp.Routes{},
 		splitapp.Routes{},
 		reingestapp.Routes{},
+		recordingapp.Routes{},
 	)
 
 	return &Test{

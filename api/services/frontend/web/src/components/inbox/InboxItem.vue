@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
+import RecordingPlayer from '@/components/shared/RecordingPlayer.vue'
 import type { RawInput, FileRequest } from '@/types/rawinput'
 
 const props = defineProps<{
@@ -10,12 +11,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   file: [data: FileRequest]
+  update: [content: string]
+  transcribe: []
   discard: []
 }>()
 
 const MAX_TITLE = 100
 
-const mode = ref<'task' | 'note' | null>(null)
+const mode = ref<'task' | 'note' | 'text' | null>(null)
 const title = ref('')
 const description = ref('')
 const dueDate = ref('')
@@ -26,11 +29,26 @@ const timeLabel = computed(() =>
   formatDistanceToNow(new Date(props.item.createdAt), { addSuffix: true })
 )
 
+const sourceLabel = computed(() => {
+  if (props.item.recording) return 'recorded'
+  return props.item.sourceType === 'manual' ? 'typed' : props.item.sourceType
+})
+
+// A failed recording only has a duration if its audio could be read.
+const isPlayable = computed(
+  () => props.item.recording?.status !== 'failed' || props.item.recording.durationMs !== undefined
+)
+
+// Running the same audio again only helps when there is no text yet.
+const canTranscribeAgain = computed(
+  () => props.item.recording && props.item.recording.status !== 'pending' && !props.item.rawContent
+)
+
 const isValid = computed(() =>
   mode.value === 'task' ? title.value.trim().length > 0 : content.value.trim().length > 0
 )
 
-function open(kind: 'task' | 'note') {
+function open(kind: 'task' | 'note' | 'text') {
   const text = props.item.rawContent.trim()
   const isShort = text.length <= MAX_TITLE && !text.includes('\n')
   mode.value = kind
@@ -43,6 +61,11 @@ function open(kind: 'task' | 'note') {
 
 function submit() {
   if (!mode.value || !isValid.value) return
+  if (mode.value === 'text') {
+    emit('update', content.value.trim())
+    mode.value = null
+    return
+  }
   if (mode.value === 'task') {
     emit('file', {
       kind: 'task',
@@ -61,11 +84,41 @@ function submit() {
 
 <template>
   <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
-    <p class="text-sm text-gray-100 whitespace-pre-wrap break-words">
+    <p
+      v-if="item.rawContent"
+      class="text-sm text-gray-100 whitespace-pre-wrap break-words"
+    >
       {{ item.rawContent }}
     </p>
+    <p
+      v-if="item.recording?.status === 'pending'"
+      class="text-sm text-gray-400 animate-pulse"
+    >
+      Transcribing...
+    </p>
+    <p
+      v-else-if="item.recording?.status === 'failed'"
+      class="text-sm text-amber-400"
+    >
+      {{ item.recording.error }}<template v-if="isPlayable">
+        The recording is saved.
+      </template>
+    </p>
+    <p
+      v-else-if="item.recording && !item.rawContent"
+      class="text-sm text-gray-400"
+    >
+      No speech was found in this recording.
+    </p>
+
+    <RecordingPlayer
+      v-if="item.recording && isPlayable"
+      :recording-id="item.recording.id"
+      :duration-ms="item.recording.durationMs"
+      class="mt-3"
+    />
     <p class="mt-2 text-xs text-gray-500">
-      {{ item.sourceType === 'manual' ? 'typed' : item.sourceType }} · {{ timeLabel }}
+      {{ sourceLabel }} · {{ timeLabel }}
     </p>
 
     <div
@@ -85,6 +138,21 @@ function submit() {
         @click="open('note')"
       >
         Keep note
+      </button>
+      <button
+        class="px-3 py-1.5 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-700 transition-colors disabled:opacity-40"
+        :disabled="busy"
+        @click="open('text')"
+      >
+        {{ item.rawContent ? 'Edit' : 'Type it' }}
+      </button>
+      <button
+        v-if="canTranscribeAgain"
+        class="px-3 py-1.5 text-sm font-medium text-gray-300 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-700 transition-colors disabled:opacity-40"
+        :disabled="busy"
+        @click="emit('transcribe')"
+      >
+        Transcribe again
       </button>
       <button
         class="ml-auto px-3 py-1.5 text-sm text-red-400 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-40"
@@ -129,7 +197,7 @@ function submit() {
       </template>
 
       <div v-else>
-        <label class="block text-sm font-medium text-gray-300 mb-1">Note</label>
+        <label class="block text-sm font-medium text-gray-300 mb-1">{{ mode === 'text' ? 'Text' : 'Note' }}</label>
         <textarea
           v-model="content"
           rows="5"
@@ -137,7 +205,10 @@ function submit() {
         />
       </div>
 
-      <label class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+      <label
+        v-if="mode !== 'text'"
+        class="flex items-center gap-2 text-sm text-gray-300 cursor-pointer"
+      >
         <input
           v-model="keep"
           type="checkbox"
@@ -159,7 +230,7 @@ function submit() {
           class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           :disabled="busy || !isValid"
         >
-          {{ mode === 'task' ? 'Create Task' : 'Save Note' }}
+          {{ mode === 'task' ? 'Create Task' : mode === 'note' ? 'Save Note' : 'Save Text' }}
         </button>
       </div>
     </form>

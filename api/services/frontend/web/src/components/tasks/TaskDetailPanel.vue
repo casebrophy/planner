@@ -13,6 +13,7 @@ import {
   TaskPriority, TaskPriorityLabels,
   TaskEnergy, TaskEnergyLabels,
 } from '@/types/enums'
+import SourceRecording from '@/components/shared/SourceRecording.vue'
 import { features } from '@/config/features'
 import TaskForm from '@/components/tasks/TaskForm.vue'
 import TaskDebriefDialog from '@/components/tasks/TaskDebriefDialog.vue'
@@ -399,6 +400,8 @@ function openRelatedTask(id: string) {
             </button>
           </div>
         </div>
+
+        <SourceRecording :raw-input-id="task.rawInputId" />
 
         <!-- Tags -->
         <div class="mt-6">

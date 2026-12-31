@@ -14,6 +14,7 @@ import (
 	"github.com/casebrophy/planner/business/domain/embeddingbus"
 	"github.com/casebrophy/planner/business/domain/notebus"
 	"github.com/casebrophy/planner/business/domain/rawinputbus"
+	"github.com/casebrophy/planner/business/domain/recordingbus"
 	"github.com/casebrophy/planner/business/domain/taskbus"
 	"github.com/casebrophy/planner/business/sdk/page"
 	"github.com/casebrophy/planner/business/sdk/sqldb"
@@ -29,6 +30,7 @@ type app struct {
 	rawInputBus  *rawinputbus.Business
 	taskBus      *taskbus.Business
 	noteBus      *notebus.Business
+	recordingBus *recordingbus.Business
 	embeddingBus *embeddingbus.Business
 }
 
@@ -58,7 +60,12 @@ func (a *app) queryAll(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.Newf(errs.Internal, "count: %s", err)
 	}
 
-	return query.NewResult(toAppRawInputs(ris), total, pg.Number(), pg.RowsPerPage())
+	items, err := a.withRecordings(ctx, ris)
+	if err != nil {
+		return errs.Newf(errs.Internal, "recordings: %s", err)
+	}
+
+	return query.NewResult(items, total, pg.Number(), pg.RowsPerPage())
 }
 
 func (a *app) queryByID(ctx context.Context, r *http.Request) web.Encoder {
@@ -75,7 +82,7 @@ func (a *app) queryByID(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.Newf(errs.Internal, "query by id: %s", err)
 	}
 
-	return toAppRawInput(ri)
+	return a.respond(ctx, ri)
 }
 
 func (a *app) reprocess(ctx context.Context, r *http.Request) web.Encoder {
@@ -96,7 +103,7 @@ func (a *app) reprocess(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.Newf(errs.Internal, "reset for reprocess: %s", err)
 	}
 
-	return toAppRawInput(ri)
+	return a.respond(ctx, ri)
 }
 
 // capture puts typed text in the inbox.
@@ -121,7 +128,24 @@ func (a *app) capture(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.Newf(errs.Internal, "create: %s", err)
 	}
 
-	return toAppRawInput(ri)
+	return a.respond(ctx, ri)
+}
+
+// update corrects the text of an item that is still in the inbox.
+func (a *app) update(ctx context.Context, r *http.Request) web.Encoder {
+	var input UpdateCapture
+	if err := web.Decode(r, &input); err != nil {
+		return errs.New(errs.InvalidArgument, err)
+	}
+
+	content := strings.TrimSpace(input.Content)
+	if content == "" {
+		return errs.Newf(errs.InvalidArgument, "content is required")
+	}
+
+	return a.move(ctx, r, func(ctx context.Context, id uuid.UUID) (rawinputbus.RawInput, error) {
+		return a.rawInputBus.UpdateContent(ctx, id, content)
+	})
 }
 
 // file turns an inbox item into a task or a note. The entity and the inbox change
@@ -168,6 +192,9 @@ func (a *app) file(ctx context.Context, r *http.Request) web.Encoder {
 
 	case "note":
 		note := toBusNote(input, ri)
+		if note.Content == "" {
+			return errs.Newf(errs.InvalidArgument, "content is required")
+		}
 		if err := a.noteBus.CreateWithTx(ctx, tx, note); err != nil {
 			return errs.Newf(errs.Internal, "create note: %s", err)
 		}
@@ -198,7 +225,12 @@ func (a *app) file(ctx context.Context, r *http.Request) web.Encoder {
 		}(input.Kind, entityID, entityText)
 	}
 
-	return FileResult{Kind: input.Kind, ID: entityID.String(), RawInput: toAppRawInput(filed)}
+	items, err := a.withRecordings(ctx, []rawinputbus.RawInput{filed})
+	if err != nil {
+		return errs.Newf(errs.Internal, "recordings: %s", err)
+	}
+
+	return FileResult{Kind: input.Kind, ID: entityID.String(), RawInput: items[0]}
 }
 
 func (a *app) discard(ctx context.Context, r *http.Request) web.Encoder {
@@ -223,5 +255,41 @@ func (a *app) move(ctx context.Context, r *http.Request, fn func(context.Context
 		return errs.Newf(errs.Internal, "move: %s", err)
 	}
 
-	return toAppRawInput(ri)
+	return a.respond(ctx, ri)
+}
+
+// withRecordings converts raw inputs and attaches the recording each one came from.
+func (a *app) withRecordings(ctx context.Context, ris []rawinputbus.RawInput) ([]RawInput, error) {
+	ids := make([]uuid.UUID, len(ris))
+	for i, ri := range ris {
+		ids[i] = ri.ID
+	}
+
+	recs, err := a.recordingBus.QueryByRawInputIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	byRawInput := make(map[uuid.UUID]recordingbus.Recording, len(recs))
+	for _, rec := range recs {
+		byRawInput[rec.RawInputID] = rec
+	}
+
+	items := toAppRawInputs(ris)
+	for i, ri := range ris {
+		if rec, ok := byRawInput[ri.ID]; ok {
+			items[i].Recording = toAppRecording(rec)
+		}
+	}
+
+	return items, nil
+}
+
+func (a *app) respond(ctx context.Context, ri rawinputbus.RawInput) web.Encoder {
+	items, err := a.withRecordings(ctx, []rawinputbus.RawInput{ri})
+	if err != nil {
+		return errs.Newf(errs.Internal, "recordings: %s", err)
+	}
+
+	return items[0]
 }

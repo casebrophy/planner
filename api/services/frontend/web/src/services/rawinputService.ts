@@ -51,6 +51,10 @@ export const rawinputService = {
     return request<RawInput>('/api/v1/raw-inputs', { method: 'POST', body: { content } })
   },
 
+  async update(id: string, content: string): Promise<RawInput> {
+    return request<RawInput>(`/api/v1/raw-inputs/${id}`, { method: 'PUT', body: { content } })
+  },
+
   async file(id: string, data: FileRequest): Promise<FileResult> {
     return request<FileResult>(`/api/v1/raw-inputs/${id}/file`, { method: 'POST', body: data })
   },

@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import InboxView from '@/views/InboxView.vue'
 import { rawinputService } from '@/services/rawinputService'
+import { recordingService } from '@/services/recordingService'
 import { makeRawInput, makeQueryResult } from '../helpers/testFactories'
 import type { RawInput } from '@/types/rawinput'
 
@@ -14,10 +15,15 @@ vi.mock('@/services/rawinputService', () => ({
   rawinputService: {
     list: vi.fn(),
     capture: vi.fn(),
+    update: vi.fn(),
     file: vi.fn(),
     discard: vi.fn(),
     restore: vi.fn(),
   },
+}))
+
+vi.mock('@/services/recordingService', () => ({
+  recordingService: { upload: vi.fn(), transcribe: vi.fn(), audioUrl: (id: string) => `/audio/${id}` },
 }))
 
 async function mountView(items: RawInput[] = []) {
@@ -128,6 +134,57 @@ describe('InboxView', () => {
     await flushPromises()
     expect(rawinputService.restore).toHaveBeenCalledWith(item.id)
     expect(button(wrapper, 'Make task')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('shows a recording as soon as it is saved, and its text when that is ready', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const item = makeRawInput({ sourceType: 'voice', rawContent: '', recording: { id: 'rec-1', status: 'pending' } })
+    const wrapper = await mountView([item])
+    expect(wrapper.text()).toContain('Transcribing')
+    expect(wrapper.find('audio').attributes('src')).toBe('/audio/rec-1')
+
+    vi.mocked(rawinputService.list).mockResolvedValue(
+      makeQueryResult([{ ...item, rawContent: 'Call the vet', recording: { id: 'rec-1', status: 'done' as const, durationMs: 2000 } }]),
+    )
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Call the vet')
+    expect(wrapper.text()).not.toContain('Transcribing')
+    expect(wrapper.find('audio').attributes('src')).toBe('/audio/rec-1?v=2000')
+    expect(button(wrapper, 'Transcribe again')).toBeUndefined()
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
+  it('fixes the text of an item', async () => {
+    const item = makeRawInput({ rawContent: 'Call the bet' })
+    const wrapper = await mountView([item])
+    vi.mocked(rawinputService.update).mockResolvedValue({ ...item, rawContent: 'Call the vet' })
+
+    await button(wrapper, 'Edit').trigger('click')
+    await wrapper.findAll('textarea')[1]!.setValue('Call the vet')
+    await wrapper.findAll('form')[1]!.trigger('submit')
+    await flushPromises()
+
+    expect(rawinputService.update).toHaveBeenCalledWith(item.id, 'Call the vet')
+    expect(wrapper.text()).toContain('Call the vet')
+    wrapper.unmount()
+  })
+
+  it('offers another try when transcribing failed', async () => {
+    const item = makeRawInput({
+      rawContent: '',
+      recording: { id: 'rec-1', status: 'failed', durationMs: 2000, error: "Transcribing didn't work after several tries." },
+    })
+    const wrapper = await mountView([item])
+    vi.mocked(recordingService.transcribe).mockResolvedValue({ id: 'rec-1', status: 'pending' })
+    expect(wrapper.text()).toContain('The recording is saved.')
+
+    await button(wrapper, 'Transcribe again').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Transcribing...')
     wrapper.unmount()
   })
 })

@@ -29,13 +29,17 @@ func NewStore(log *logger.Logger, db *sqlx.DB) *Store {
 }
 
 func (s *Store) Create(ctx context.Context, ri rawinputbus.RawInput) error {
+	return s.CreateWithTx(ctx, s.db, ri)
+}
+
+func (s *Store) CreateWithTx(ctx context.Context, tx sqlx.ExtContext, ri rawinputbus.RawInput) error {
 	const q = `
 	INSERT INTO raw_inputs
 		(raw_input_id, source_type, status, raw_content, processed_at, error, retry_count, next_retry_at, max_retries, result, created_at, user_correction, source_entity_id, source_entity_kind, skip_classify, reingest_mode)
 	VALUES
 		(:raw_input_id, :source_type, :status, :raw_content, :processed_at, :error, :retry_count, :next_retry_at, :max_retries, :result, :created_at, :user_correction, :source_entity_id, :source_entity_kind, :skip_classify, :reingest_mode)`
 
-	if err := sqldb.NamedExecContext(ctx, s.log, s.db, q, toDBRawInput(ri)); err != nil {
+	if err := sqldb.NamedExecContext(ctx, s.log, tx, q, toDBRawInput(ri)); err != nil {
 		return fmt.Errorf("namedexeccontext: %w", err)
 	}
 
@@ -215,6 +219,28 @@ func (s *Store) Transition(ctx context.Context, id uuid.UUID, from rawinputstatu
 	UPDATE raw_inputs
 	SET status = :to_status
 	WHERE raw_input_id = :raw_input_id AND status = :from_status
+	RETURNING raw_input_id, source_type, status, raw_content, processed_at, error, retry_count, next_retry_at, max_retries, result, created_at, user_correction, source_entity_id, source_entity_kind, skip_classify, reingest_mode`
+
+	var ri rawInputDB
+	if err := sqldb.NamedQueryStruct(ctx, s.log, s.db, q, data, &ri); err != nil {
+		return rawinputbus.RawInput{}, fmt.Errorf("namedquerystruct: %w", err)
+	}
+	return toBusRawInput(ri), nil
+}
+
+func (s *Store) UpdateContent(ctx context.Context, id uuid.UUID, content string) (rawinputbus.RawInput, error) {
+	data := struct {
+		ID         uuid.UUID `db:"raw_input_id"`
+		RawContent string    `db:"raw_content"`
+	}{
+		ID:         id,
+		RawContent: content,
+	}
+
+	const q = `
+	UPDATE raw_inputs
+	SET raw_content = :raw_content
+	WHERE raw_input_id = :raw_input_id AND status = 'inbox'
 	RETURNING raw_input_id, source_type, status, raw_content, processed_at, error, retry_count, next_retry_at, max_retries, result, created_at, user_correction, source_entity_id, source_entity_kind, skip_classify, reingest_mode`
 
 	var ri rawInputDB

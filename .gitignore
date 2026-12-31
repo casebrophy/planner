@@ -54,6 +54,7 @@ api/services/frontend/web/tsconfig.tsbuildinfo
 # Build Tests
 planner
 backups/
+/recordings/
 
 # Test data
 *.csv

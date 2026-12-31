@@ -10,6 +10,7 @@ import (
 	"github.com/casebrophy/planner/business/domain/embeddingbus"
 	"github.com/casebrophy/planner/business/domain/ingestbus/extractor"
 	"github.com/casebrophy/planner/business/domain/knowledgegapbus"
+	"github.com/casebrophy/planner/business/domain/recordingbus"
 	"github.com/casebrophy/planner/foundation/claudecli"
 	"github.com/casebrophy/planner/foundation/logger"
 	"github.com/casebrophy/planner/foundation/ollamaclient"
@@ -35,6 +36,7 @@ type Config struct {
 	Extractor        extractor.Extractor  // nil when AI extraction is disabled
 	EmbeddingBus     *embeddingbus.Business
 	KnowledgeGapBus  *knowledgegapbus.Business
+	RecordingBus     *recordingbus.Business // nil when recordings are not kept
 	UserTimezone     *time.Location
 	Automation       bool // when false, captures wait in the inbox and nothing generates follow-ups
 }

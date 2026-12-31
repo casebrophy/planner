@@ -29,6 +29,7 @@ import (
 	"github.com/casebrophy/planner/app/domain/ollamaapp"
 	"github.com/casebrophy/planner/app/domain/rawinputapp"
 	"github.com/casebrophy/planner/app/domain/reclassifyapp"
+	"github.com/casebrophy/planner/app/domain/recordingapp"
 	"github.com/casebrophy/planner/app/domain/reingestapp"
 	"github.com/casebrophy/planner/app/domain/scheduleapp"
 	"github.com/casebrophy/planner/app/domain/serverapp"
@@ -63,6 +64,9 @@ import (
 	"github.com/casebrophy/planner/business/domain/notebus/stores/notedb"
 	"github.com/casebrophy/planner/business/domain/rawinputbus"
 	"github.com/casebrophy/planner/business/domain/rawinputbus/stores/rawinputdb"
+	"github.com/casebrophy/planner/business/domain/recordingbus"
+	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingdb"
+	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingfile"
 	"github.com/casebrophy/planner/business/domain/smtpbus"
 	"github.com/casebrophy/planner/business/domain/tagbus"
 	"github.com/casebrophy/planner/business/domain/tagbus/stores/tagdb"
@@ -76,8 +80,10 @@ import (
 	"github.com/casebrophy/planner/business/types/gapcategory"
 	"github.com/casebrophy/planner/foundation/claudecli"
 	"github.com/casebrophy/planner/foundation/embed"
+	"github.com/casebrophy/planner/foundation/ffmpeg"
 	"github.com/casebrophy/planner/foundation/logger"
 	"github.com/casebrophy/planner/foundation/ollamaclient"
+	"github.com/casebrophy/planner/foundation/whisperclient"
 )
 
 var build = "develop"
@@ -98,8 +104,9 @@ func run(log *logger.Logger) error {
 	cfg := struct {
 		Web struct {
 			APIHost         string        `conf:"default:0.0.0.0:8080"`
-			ReadTimeout     time.Duration `conf:"default:5s"`
-			WriteTimeout    time.Duration `conf:"default:180s"`
+			HeaderTimeout   time.Duration `conf:"default:5s"`
+			ReadTimeout     time.Duration `conf:"default:10m"`
+			WriteTimeout    time.Duration `conf:"default:10m"`
 			IdleTimeout     time.Duration `conf:"default:120s"`
 			ShutdownTimeout time.Duration `conf:"default:20s"`
 			CORSOrigins     string        `conf:"default:*"`
@@ -126,6 +133,14 @@ func run(log *logger.Logger) error {
 		}
 		Features struct {
 			Automation bool `conf:"default:false"`
+		}
+		Recordings struct {
+			Dir string `conf:"default:recordings"`
+		}
+		Whisper struct {
+			URL      string
+			Language string        `conf:"default:en"`
+			Timeout  time.Duration `conf:"default:30m"`
 		}
 		Ollama struct {
 			URL        string
@@ -211,6 +226,24 @@ func run(log *logger.Logger) error {
 	tagStore := tagdb.New(log, db)
 	tgBus := tagbus.NewBusiness(log, tagStore)
 
+	recFiles, err := recordingfile.NewStore(cfg.Recordings.Dir)
+	if err != nil {
+		return fmt.Errorf("opening recordings: %w", err)
+	}
+	recStore := recordingdb.NewStore(log, db)
+	recBus := recordingbus.NewBusiness(log, recStore, recFiles)
+
+	var transcriber recordingbus.Transcriber
+	if cfg.Whisper.URL != "" {
+		transcriber = whisperclient.New(whisperclient.Config{
+			BaseURL:  cfg.Whisper.URL,
+			Language: cfg.Whisper.Language,
+			Timeout:  cfg.Whisper.Timeout,
+		})
+	}
+	recBus.WithTranscription(ffmpeg.New(), transcriber)
+	log.Info(ctx, "startup", "recordings_dir", cfg.Recordings.Dir, "whisper_url", cfg.Whisper.URL)
+
 	// -------------------------------------------------------------------------
 	// Build Handler
 
@@ -278,6 +311,7 @@ func run(log *logger.Logger) error {
 		Extractor:        ext,
 		EmbeddingBus:     embBus,
 		KnowledgeGapBus:  gapBus,
+		RecordingBus:     recBus,
 		UserTimezone:     userTZ,
 		Automation:       cfg.Features.Automation,
 	}
@@ -309,6 +343,7 @@ func run(log *logger.Logger) error {
 		ollamaapp.Routes{},
 		reingestapp.Routes{},
 		reclassifyapp.Routes{},
+		recordingapp.Routes{},
 	)
 
 	// -------------------------------------------------------------------------
@@ -327,12 +362,13 @@ func run(log *logger.Logger) error {
 	// Start Server
 
 	api := http.Server{
-		Addr:         cfg.Web.APIHost,
-		Handler:      handler,
-		ReadTimeout:  cfg.Web.ReadTimeout,
-		WriteTimeout: cfg.Web.WriteTimeout,
-		IdleTimeout:  cfg.Web.IdleTimeout,
-		ErrorLog:     logger.NewStdLogger(log, logger.LevelError),
+		Addr:              cfg.Web.APIHost,
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.Web.HeaderTimeout,
+		ReadTimeout:       cfg.Web.ReadTimeout,
+		WriteTimeout:      cfg.Web.WriteTimeout,
+		IdleTimeout:       cfg.Web.IdleTimeout,
+		ErrorLog:          logger.NewStdLogger(log, logger.LevelError),
 	}
 
 	serverErrors := make(chan error, 1)
@@ -356,7 +392,9 @@ func run(log *logger.Logger) error {
 	jobCtx, jobCancel := context.WithCancel(ctx)
 	defer jobCancel()
 
-	var bgJobs []jobs.Job
+	bgJobs := []jobs.Job{
+		jobs.TranscriptionJob{Log: log, Bus: recBus},
+	}
 	if cfg.Features.Automation {
 		bgJobs = append(bgJobs,
 			jobs.InactivityJob{Log: log, Checker: inactBus},

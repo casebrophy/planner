@@ -235,6 +235,7 @@ Manual: POST /raw-inputs/{id}/reprocess → ResetForReprocess()
 | GET | /api/v1/raw-inputs | queryAll — filters: status, source_type, search; orderBy: created_at, status |
 | GET | /api/v1/raw-inputs/{raw_input_id} | queryByID |
 | POST | /api/v1/raw-inputs | create — `{content}`; saved whole with status `inbox` |
+| PUT | /api/v1/raw-inputs/{raw_input_id} | update — `{content}`; corrects the text while the item is in the inbox |
 | POST | /api/v1/raw-inputs/{raw_input_id}/file | file — `{kind: task\|note, title, description, dueDate, content, keep}`; creates the task or note and moves the item to `processed` in one transaction, unless `keep` |
 | POST | /api/v1/raw-inputs/{raw_input_id}/discard | discard — `inbox` → `discarded` |
 | POST | /api/v1/raw-inputs/{raw_input_id}/restore | restore — `discarded` → `inbox` |
@@ -243,6 +244,9 @@ Manual: POST /raw-inputs/{id}/reprocess → ResetForReprocess()
 All routes require `X-API-Key` header authentication.
 
 ## Migration History
+
+### v1.49: Recordings
+Adds the `recordings` table, one row per recorded raw input. See recording-backend.md.
 
 ### v1.48: Inbox and archive
 Allows status `inbox` and `discarded`, moves unprocessed captures to `inbox`, and adds `archived_at` to `tasks` and `notes`.

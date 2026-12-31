@@ -10,6 +10,7 @@ import (
 
 	"github.com/casebrophy/planner/business/domain/notebus"
 	"github.com/casebrophy/planner/business/domain/rawinputbus"
+	"github.com/casebrophy/planner/business/domain/recordingbus"
 	"github.com/casebrophy/planner/business/domain/taskbus"
 	"github.com/casebrophy/planner/business/types/debriefstatus"
 	"github.com/casebrophy/planner/business/types/rawinputsource"
@@ -30,6 +31,24 @@ type RawInput struct {
 	MaxRetries  int             `json:"maxRetries"`
 	Result      json.RawMessage `json:"result,omitempty"`
 	CreatedAt   string          `json:"createdAt"`
+	Recording   *Recording      `json:"recording,omitempty"`
+}
+
+// Recording describes the audio an item was transcribed from.
+type Recording struct {
+	ID         string  `json:"id"`
+	Status     string  `json:"status"`
+	Error      *string `json:"error,omitempty"`
+	DurationMS *int    `json:"durationMs,omitempty"`
+}
+
+func toAppRecording(rec recordingbus.Recording) *Recording {
+	return &Recording{
+		ID:         rec.ID.String(),
+		Status:     rec.Status.String(),
+		Error:      rec.Error,
+		DurationMS: rec.DurationMS,
+	}
 }
 
 func (r RawInput) Encode() ([]byte, string, error) {
@@ -70,6 +89,11 @@ func toAppRawInputs(ris []rawinputbus.RawInput) []RawInput {
 
 // NewCapture is the request body for typing something into the inbox.
 type NewCapture struct {
+	Content string `json:"content"`
+}
+
+// UpdateCapture is the request body for correcting the text of an inbox item.
+type UpdateCapture struct {
 	Content string `json:"content"`
 }
 

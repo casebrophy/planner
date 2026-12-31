@@ -27,11 +27,14 @@ RUN npm run build
 
 # Runtime stage
 FROM alpine:3.21
-RUN apk add --no-cache tzdata nodejs npm && \
+RUN apk add --no-cache tzdata ffmpeg nodejs npm && \
     npm install -g @anthropic-ai/claude-code && \
     apk del npm
 
 RUN addgroup -g 1000 planner && adduser -u 1000 -G planner -D planner
+
+# The recordings volume takes its owner from this directory.
+RUN mkdir -p /data/recordings && chown planner:planner /data/recordings
 
 COPY --from=build-go --chown=planner:planner /service/planner /service/planner
 COPY --from=build-go --chown=planner:planner /service/admin /service/admin

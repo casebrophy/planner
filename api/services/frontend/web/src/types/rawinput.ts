@@ -24,6 +24,14 @@ export interface RawInput {
   maxRetries: number
   result?: PipelineResult
   createdAt: string
+  recording?: Recording
+}
+
+export interface Recording {
+  id: string
+  status: 'pending' | 'done' | 'failed'
+  error?: string
+  durationMs?: number
 }
 
 // What an inbox item becomes. Title, description and dueDate are for tasks,
