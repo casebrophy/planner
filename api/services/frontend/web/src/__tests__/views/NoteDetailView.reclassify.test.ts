@@ -6,6 +6,12 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import NoteDetailView from '@/views/NoteDetailView.vue'
 import { makeNote, makeTask } from '../helpers/testFactories'
 
+// Internals of the view that it does not expose.
+interface ViewInternals {
+  showConvertConfirm: boolean
+  handleConvertToTask: () => Promise<void>
+}
+
 // Mock the toast store
 vi.mock('@/stores/toastStore', () => ({
   useToastStore: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -163,7 +169,7 @@ describe('NoteDetailView - Convert to Task', () => {
     await convertButton!.trigger('click');
     await wrapper.vm.$nextTick();
 
-    expect((wrapper.vm as any).showConvertConfirm).toBe(true);
+    expect((wrapper.vm as unknown as ViewInternals).showConvertConfirm).toBe(true);
   });
 
   it('calls noteService.convertNoteToTask on confirm', async () => {
@@ -190,10 +196,10 @@ describe('NoteDetailView - Convert to Task', () => {
     })
 
     await wrapper.vm.$nextTick();
-    (wrapper.vm as any).showConvertConfirm = true;
+    (wrapper.vm as unknown as ViewInternals).showConvertConfirm = true;
     await wrapper.vm.$nextTick();
 
-    await (wrapper.vm as any).handleConvertToTask();
+    await (wrapper.vm as unknown as ViewInternals).handleConvertToTask();
     await flushPromises();
 
     expect(mockConvertNoteToTask).toHaveBeenCalledWith('test-note-1');
@@ -225,7 +231,7 @@ describe('NoteDetailView - Convert to Task', () => {
     })
 
     await wrapper.vm.$nextTick();
-    await (wrapper.vm as any).handleConvertToTask();
+    await (wrapper.vm as unknown as ViewInternals).handleConvertToTask();
     await flushPromises();
 
     expect(routerPushSpy).toHaveBeenCalledWith({
@@ -260,7 +266,7 @@ describe('NoteDetailView - Convert to Task', () => {
     })
 
     await wrapper.vm.$nextTick();
-    await (wrapper.vm as any).handleConvertToTask();
+    await (wrapper.vm as unknown as ViewInternals).handleConvertToTask();
     await flushPromises();
 
     expect(routerPushSpy).toHaveBeenCalledWith({

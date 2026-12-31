@@ -49,6 +49,8 @@ zarf/keys/*
 api/services/frontend/web/node_modules/
 api/services/frontend/web/dist/
 api/services/frontend/web/tsconfig.tsbuildinfo
+api/services/frontend/web/playwright-report/
+api/services/frontend/web/test-results/
 **/index.html
 
 # Build Tests

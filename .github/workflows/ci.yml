@@ -29,3 +29,48 @@ jobs:
 
       - name: Frontend lint and build
         run: cd api/services/frontend/web && npm ci && npm run lint && npm run build
+
+  e2e:
+    # The newest Ubuntu needs a newer Playwright than package-lock.json has.
+    runs-on: ubuntu-24.04
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: planner
+          POSTGRES_PASSWORD: planner
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U planner"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PLANNER_DB_PORT: 5433
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/services/frontend/web/package-lock.json
+
+      - name: Install ffmpeg and the browser
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          cd api/services/frontend/web && npm ci && npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: make frontend-e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: api/services/frontend/web/playwright-report

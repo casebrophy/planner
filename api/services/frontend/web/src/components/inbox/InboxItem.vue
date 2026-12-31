@@ -93,7 +93,10 @@ function submit() {
 </script>
 
 <template>
-  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+  <div
+    data-testid="inbox-item"
+    class="bg-gray-900 border border-gray-800 rounded-lg p-4"
+  >
     <p
       v-if="item.rawContent"
       class="text-sm text-gray-100 whitespace-pre-wrap break-words"

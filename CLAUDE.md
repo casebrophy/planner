@@ -54,6 +54,8 @@ make frontend-dev     # Vite dev server (proxies /api to :8080)
 make frontend-build   # Production build
 make frontend-serve   # Build + serve via Go SPA server
 make frontend-test    # Run frontend tests
+make frontend-e2e     # Playwright browser tests (needs db-up and ffmpeg); ARGS=inbox for one file
+make frontend-e2e-install  # Download the browser for them, once
 make frontend-lint    # Lint frontend
 make npm ARGS="..."   # Pass-through npm command
 
@@ -191,6 +193,8 @@ Tests use real Postgres via `business/sdk/dbtest` (not mocks). Key packages:
 make test                                                    # All tests
 go test ./business/domain/taskbus/... -run TestCreate -count=1  # Single test
 ```
+
+Browser tests are in `api/services/frontend/web/e2e/` and run the real API, database, ffmpeg and frontend server, on a desktop and a phone screen. `api/tooling/e2e` empties the `planner_e2e` database before each run and stands in for Whisper and the sidecar: `setTranscript` and `setReply` in `e2e/helpers.ts` set what they say. So these tests show nothing about the quality of transcripts, suggestions or answers. Find elements by role, label or placeholder, and add a `data-testid` only where there is none.
 
 ## Sidecar
 

@@ -104,6 +104,25 @@ make down
 | `make down` | Stop Docker stack |
 | `make test` | Run Go tests |
 | `make lint` | Run `go vet` |
+| `make frontend-e2e` | Run the browser tests, see below |
+
+---
+
+## Browser Tests
+
+Playwright clicks through the main flows on a desktop and a phone screen: capturing, making tasks and notes, Today, recordings, suggestions, search and questions.
+
+```bash
+make frontend-e2e-install   # once, downloads the browser
+make db-up
+make frontend-e2e           # everything
+make frontend-e2e ARGS="inbox --project=phone"
+make frontend-e2e ARGS="--ui"   # watch and step through
+```
+
+They need `ffmpeg` on the PATH. They use a database of their own, `planner_e2e`, which is emptied on every run, so your own data is left alone.
+
+Whisper and Claude are replaced by stand-ins with fixed answers. The tests show that the planner handles a transcript or a suggestion correctly, not that Whisper or Claude gives a good one. The phone screen is Chromium at phone size, not Safari on an iPhone.
 
 ---
 
