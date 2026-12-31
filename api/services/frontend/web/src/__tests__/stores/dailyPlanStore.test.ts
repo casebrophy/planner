@@ -194,7 +194,7 @@ describe('dailyPlanStore', () => {
       vi.useFakeTimers()
       // getPlan always returns null to trigger timeout
       vi.mocked(dailyPlanService.generate).mockResolvedValue({ status: 'accepted' })
-      vi.mocked(dailyPlanService.getPlan).mockResolvedValue(null as any)
+      vi.mocked(dailyPlanService.getPlan).mockResolvedValue(null as unknown as DailyPlan)
 
       const store = useDailyPlanStore()
 
