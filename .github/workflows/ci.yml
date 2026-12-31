@@ -31,7 +31,8 @@ jobs:
         run: cd api/services/frontend/web && npm ci && npm run lint && npm run build
 
   e2e:
-    runs-on: ubuntu-latest
+    # The newest Ubuntu needs a newer Playwright than package-lock.json has.
+    runs-on: ubuntu-24.04
     services:
       db:
         image: pgvector/pgvector:pg17
