@@ -52,7 +52,7 @@ api/services/frontend/web/tsconfig.tsbuildinfo
 **/index.html
 
 # Build Tests
-planner
+/planner
 backups/
 /recordings/
 
