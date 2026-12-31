@@ -298,6 +298,39 @@ The `whisper` container turns recordings into text on this server. It downloads 
 docker compose -f zarf/compose/docker-compose.yml logs -f whisper
 ```
 
+## Read-only login for checks (optional)
+
+`planner-watch.sh` adds an SSH login that can only run a fixed list of checks: container status, server load, and the planner's own logs. It can't open a shell, copy files or use Docker, and the script doesn't change the SSH settings.
+
+On the machine that will connect, make a key and print its public half:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C planner-watch -f ~/.ssh/planner-watch
+cat ~/.ssh/planner-watch.pub
+```
+
+On the server:
+
+```bash
+sudo bash /opt/planner/zarf/deploy/planner-watch.sh install 'ssh-ed25519 AAAA...'
+```
+
+Then, from the first machine:
+
+```bash
+ssh -i ~/.ssh/planner-watch planner-watch@<VPS IP> status
+```
+
+The checks are `status`, `host`, `deploy`, `errors`, `backend`, `frontend`, `db`, `whisper` and `ollama`. Logs can hold private text, such as email addresses. Run `install` again after the script changes, because the server uses an installed copy.
+
+Every check is recorded: `sudo journalctl -t sudo | grep planner-watch`
+
+To remove the login:
+
+```bash
+sudo bash /opt/planner/zarf/deploy/planner-watch.sh remove
+```
+
 ## Ongoing maintenance
 
 **View deploy logs:**
