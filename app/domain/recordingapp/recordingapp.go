@@ -4,6 +4,7 @@ package recordingapp
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -48,15 +49,20 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 		return errs.New(errs.InvalidArgument, err)
 	}
 
+	body := http.MaxBytesReader(nil, r.Body, maxUploadBytes)
+
 	existing, err := a.recordingBus.QueryByID(ctx, id)
 	if err == nil {
+		// Answering before the upload is finished can cut the connection, and the
+		// device would never see that its recording is safe.
+		_, _ = io.Copy(io.Discard, body)
 		return toAppRecording(existing)
 	}
 	if !errors.Is(err, sqldb.ErrDBNotFound) {
 		return errs.Newf(errs.Internal, "query by id: %s", err)
 	}
 
-	size, err := a.recordingBus.SaveAudio(id, http.MaxBytesReader(nil, r.Body, maxUploadBytes))
+	size, err := a.recordingBus.SaveAudio(id, body)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
