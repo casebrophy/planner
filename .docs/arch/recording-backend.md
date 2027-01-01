@@ -31,7 +31,7 @@ Statuses: `pending` → `done`, or `failed` with a message for the user. A failu
 
 | Method | Path | Notes |
 |--------|------|-------|
-| POST | /api/v1/recordings?id= | Body is the audio itself, `Content-Type` its type. `id` is an optional UUID chosen by the caller. Repeating it returns the first recording |
+| POST | /api/v1/recordings?id=&recorded_at= | Body is the audio itself, `Content-Type` its type. `id` is an optional UUID chosen by the caller. Repeating it returns the first recording. `recorded_at` (RFC 3339) is for recordings that waited on a device. Also accepts `PLANNER_AUTH_UPLOAD_KEY` |
 | GET | /api/v1/recordings/{recording_id}/audio | Playback copy, or the original until that exists |
 | POST | /api/v1/recordings/{recording_id}/transcribe | Queue again, for example after changing the model |
 
@@ -52,6 +52,7 @@ Both Go servers allow 10 minutes for a request (`PLANNER_WEB_READTIMEOUT`, `PLAN
 
 | Variable | Default | Notes |
 |----------|---------|-------|
+| `PLANNER_AUTH_UPLOAD_KEY` | empty | A second key that can only upload recordings, for a phone Shortcut or a recorder. `PLANNER_UPLOAD_KEY` in the secrets file |
 | `PLANNER_RECORDINGS_DIR` | `recordings` | `/data/recordings` volume in Docker |
 | `PLANNER_WHISPER_URL` | empty | Empty: recordings are kept and playable, without text |
 | `PLANNER_WHISPER_LANGUAGE` | `en` | or `auto` |

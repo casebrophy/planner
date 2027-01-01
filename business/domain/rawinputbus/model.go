@@ -37,6 +37,7 @@ type NewRawInput struct {
 	SkipClassify     bool
 	ReingestMode     bool
 	Status           *rawinputstatus.Status
+	CreatedAt        *time.Time
 }
 
 type UpdateRawInput struct {
