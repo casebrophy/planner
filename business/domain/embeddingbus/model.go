@@ -25,6 +25,13 @@ type NewEmbedding struct {
 	Vector     []float32
 }
 
+// Source is a task or note whose current text is not in the index yet.
+type Source struct {
+	Type    string
+	ID      uuid.UUID
+	Content string
+}
+
 // SearchResult is an embedding with its similarity score.
 type SearchResult struct {
 	Embedding

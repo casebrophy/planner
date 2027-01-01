@@ -18,6 +18,7 @@ const (
 	AlreadyExists    ErrCode = 6
 	PermissionDenied ErrCode = 7
 	Internal         ErrCode = 13
+	Unavailable      ErrCode = 14
 	Unauthenticated  ErrCode = 16
 )
 
@@ -30,6 +31,7 @@ var httpStatus = map[ErrCode]int{
 	AlreadyExists:    http.StatusConflict,
 	PermissionDenied: http.StatusForbidden,
 	Internal:         http.StatusInternalServerError,
+	Unavailable:      http.StatusServiceUnavailable,
 	Unauthenticated:  http.StatusUnauthorized,
 }
 

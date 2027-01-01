@@ -18,6 +18,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  submit: []
 }>()
 
 const internalValue = ref(props.modelValue)
@@ -57,13 +58,30 @@ watch(
 
 watch(internalValue, (val) => {
   if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    emit('update:modelValue', val)
-    if (val.trim().length >= 2) {
-      saveRecent(val.trim())
-    }
-  }, props.debounceMs)
+  debounceTimer = setTimeout(() => publish(val), props.debounceMs)
 })
+
+function publish(val: string) {
+  emit('update:modelValue', val)
+  if (val.trim().length >= 2) {
+    saveRecent(val.trim())
+  }
+}
+
+// Passes on what has been typed without waiting for the pause.
+function flush() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  publish(internalValue.value)
+}
+
+function submit() {
+  flush()
+  focused.value = false
+  showRecent.value = false
+  emit('submit')
+}
+
+defineExpose({ flush })
 
 function clear() {
   internalValue.value = ''
@@ -128,6 +146,7 @@ onUnmounted(() => {
         :placeholder="placeholder"
         class="w-full bg-gray-900 border border-gray-800 text-gray-100 text-sm rounded-lg pl-10 pr-10 py-3 placeholder-gray-500 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 outline-none transition-colors"
         @focus="focused = true"
+        @keydown.enter="submit"
       >
 
       <!-- Clear button -->

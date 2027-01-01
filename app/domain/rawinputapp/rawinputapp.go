@@ -252,7 +252,7 @@ func (a *app) fileItems(ctx context.Context, ri rawinputbus.RawInput, inputs []F
 				return nil, rawinputbus.RawInput{}, errs.Newf(errs.Internal, "create task: %s", err)
 			}
 			ids[i] = task.ID
-			texts[i] = strings.TrimSpace(task.Title + "\n" + task.Description)
+			texts[i] = embeddingbus.TaskContent(task.Title, task.Description)
 
 		case "note":
 			note := toBusNote(input, ri)

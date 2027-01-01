@@ -103,10 +103,7 @@ func (a *app) create(ctx context.Context, r *http.Request) web.Encoder {
 
 	if a.embeddingBus != nil {
 		go func(id uuid.UUID, title, desc string) {
-			content := title
-			if desc != "" {
-				content = title + "\n" + desc
-			}
+			content := embeddingbus.TaskContent(title, desc)
 			if err := a.embeddingBus.EmbedAndStore(context.Background(), "task", id, content); err != nil {
 				a.log.Error(context.Background(), "taskapp.create.embed", "task_id", id, "error", err)
 			}
