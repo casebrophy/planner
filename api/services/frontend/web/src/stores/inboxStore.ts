@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useToastStore } from './toastStore'
 import { rawinputService } from '@/services/rawinputService'
 import { recordingService } from '@/services/recordingService'
-import type { RawInput, FileRequest } from '@/types/rawinput'
+import type { RawInput, FileRequest, AcceptItem } from '@/types/rawinput'
 
 export const useInboxStore = defineStore('inbox', () => {
   const items = ref<RawInput[]>([])
@@ -102,6 +102,31 @@ export const useInboxStore = defineStore('inbox', () => {
     }
   }
 
+  async function accept(id: string, items: AcceptItem[]) {
+    try {
+      const result = await rawinputService.accept(id, items)
+      removeLocal(id)
+      if (items.length === 1) {
+        toast.success(items[0]!.kind === 'task' ? 'Task created' : 'Note saved')
+      } else {
+        toast.success(`${items.length} items saved`)
+      }
+      return result
+    } catch (e) {
+      fail(e, 'Failed to save these items')
+      throw e
+    }
+  }
+
+  async function suggestAgain(id: string) {
+    try {
+      replaceLocal(await rawinputService.suggest(id))
+    } catch (e) {
+      fail(e, 'Failed to try again')
+      throw e
+    }
+  }
+
   async function discard(id: string) {
     try {
       lastDiscarded.value = await rawinputService.discard(id)
@@ -137,6 +162,8 @@ export const useInboxStore = defineStore('inbox', () => {
     updateContent,
     transcribeAgain,
     file,
+    accept,
+    suggestAgain,
     discard,
     undoDiscard,
   }

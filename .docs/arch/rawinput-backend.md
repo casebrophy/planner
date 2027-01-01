@@ -237,6 +237,8 @@ Manual: POST /raw-inputs/{id}/reprocess → ResetForReprocess()
 | POST | /api/v1/raw-inputs | create — `{content}`; saved whole with status `inbox` |
 | PUT | /api/v1/raw-inputs/{raw_input_id} | update — `{content}`; corrects the text while the item is in the inbox |
 | POST | /api/v1/raw-inputs/{raw_input_id}/file | file — `{kind: task\|note, title, description, dueDate, content, keep}`; creates the task or note and moves the item to `processed` in one transaction, unless `keep` |
+| POST | /api/v1/raw-inputs/{raw_input_id}/accept | accept — several tasks and notes at once, see suggestion-backend.md |
+| POST | /api/v1/raw-inputs/{raw_input_id}/suggest | suggest — read the item again |
 | POST | /api/v1/raw-inputs/{raw_input_id}/discard | discard — `inbox` → `discarded` |
 | POST | /api/v1/raw-inputs/{raw_input_id}/restore | restore — `discarded` → `inbox` |
 | POST | /api/v1/raw-inputs/{raw_input_id}/reprocess | reprocess — resets to pending, clears retry state |

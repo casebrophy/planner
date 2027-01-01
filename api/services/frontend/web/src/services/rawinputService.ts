@@ -1,6 +1,6 @@
 import { request } from './client'
 import { createCRUDService } from './createCRUDService'
-import type { RawInput, FileRequest, FileResult } from '@/types/rawinput'
+import type { RawInput, FileRequest, FileResult, AcceptItem, AcceptResult } from '@/types/rawinput'
 import type { QueryResult } from '@/types/query'
 
 interface RawInputListParams {
@@ -57,6 +57,14 @@ export const rawinputService = {
 
   async file(id: string, data: FileRequest): Promise<FileResult> {
     return request<FileResult>(`/api/v1/raw-inputs/${id}/file`, { method: 'POST', body: data })
+  },
+
+  async accept(id: string, items: AcceptItem[]): Promise<AcceptResult> {
+    return request<AcceptResult>(`/api/v1/raw-inputs/${id}/accept`, { method: 'POST', body: { items } })
+  },
+
+  async suggest(id: string): Promise<RawInput> {
+    return request<RawInput>(`/api/v1/raw-inputs/${id}/suggest`, { method: 'POST' })
   },
 
   async discard(id: string): Promise<RawInput> {

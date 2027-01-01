@@ -68,6 +68,9 @@ import (
 	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingdb"
 	"github.com/casebrophy/planner/business/domain/recordingbus/stores/recordingfile"
 	"github.com/casebrophy/planner/business/domain/smtpbus"
+	"github.com/casebrophy/planner/business/domain/suggestionbus"
+	"github.com/casebrophy/planner/business/domain/suggestionbus/claudesuggest"
+	"github.com/casebrophy/planner/business/domain/suggestionbus/stores/suggestiondb"
 	"github.com/casebrophy/planner/business/domain/tagbus"
 	"github.com/casebrophy/planner/business/domain/tagbus/stores/tagdb"
 	"github.com/casebrophy/planner/business/domain/taskbus"
@@ -133,7 +136,8 @@ func run(log *logger.Logger) error {
 			URL string
 		}
 		Features struct {
-			Automation bool `conf:"default:false"`
+			Automation  bool `conf:"default:false"`
+			Suggestions bool `conf:"default:true"`
 		}
 		Recordings struct {
 			Dir string `conf:"default:recordings"`
@@ -297,6 +301,13 @@ func run(log *logger.Logger) error {
 	}
 	log.Info(ctx, "startup", "automation_enabled", cfg.Features.Automation)
 
+	// Suggestions are read through the sidecar, so without one there are none.
+	var sgBus *suggestionbus.Business
+	if cfg.Features.Suggestions && cfg.Sidecar.URL != "" {
+		sgBus = suggestionbus.NewBusiness(log, suggestiondb.NewStore(log, db), claudesuggest.New(cli), userTZ)
+	}
+	log.Info(ctx, "startup", "suggestions_enabled", sgBus != nil)
+
 	muxCfg := mux.Config{
 		Log:              log,
 		DB:               db,
@@ -314,6 +325,7 @@ func run(log *logger.Logger) error {
 		EmbeddingBus:     embBus,
 		KnowledgeGapBus:  gapBus,
 		RecordingBus:     recBus,
+		SuggestionBus:    sgBus,
 		UserTimezone:     userTZ,
 		Automation:       cfg.Features.Automation,
 	}
@@ -396,6 +408,9 @@ func run(log *logger.Logger) error {
 
 	bgJobs := []jobs.Job{
 		jobs.TranscriptionJob{Log: log, Bus: recBus},
+	}
+	if sgBus != nil {
+		bgJobs = append(bgJobs, jobs.SuggestionJob{Log: log, Bus: sgBus})
 	}
 	if cfg.Features.Automation {
 		bgJobs = append(bgJobs,

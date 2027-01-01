@@ -33,13 +33,14 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	recBus := recordingbus.NewBusiness(cfg.Log, recStore, nil)
 
 	hdl := &app{
-		log:          cfg.Log,
-		db:           cfg.DB,
-		rawInputBus:  riBus,
-		taskBus:      taskBus,
-		noteBus:      noteBus,
-		recordingBus: recBus,
-		embeddingBus: cfg.EmbeddingBus,
+		log:           cfg.Log,
+		db:            cfg.DB,
+		rawInputBus:   riBus,
+		taskBus:       taskBus,
+		noteBus:       noteBus,
+		recordingBus:  recBus,
+		embeddingBus:  cfg.EmbeddingBus,
+		suggestionBus: cfg.SuggestionBus,
 	}
 	authen := mid.Auth(cfg.APIKey)
 
@@ -50,6 +51,8 @@ func (Routes) Add(a *web.App, cfg mux.Config) {
 	a.Handle(http.MethodPost, "/api/v1/raw-inputs", hdl.capture, authen)
 	a.Handle(http.MethodPut, "/api/v1/raw-inputs/{raw_input_id}", hdl.update, authen)
 	a.Handle(http.MethodPost, "/api/v1/raw-inputs/{raw_input_id}/file", hdl.file, authen)
+	a.Handle(http.MethodPost, "/api/v1/raw-inputs/{raw_input_id}/accept", hdl.accept, authen)
+	a.Handle(http.MethodPost, "/api/v1/raw-inputs/{raw_input_id}/suggest", hdl.suggest, authen)
 	a.Handle(http.MethodPost, "/api/v1/raw-inputs/{raw_input_id}/discard", hdl.discard, authen)
 	a.Handle(http.MethodPost, "/api/v1/raw-inputs/{raw_input_id}/restore", hdl.restore, authen)
 }
