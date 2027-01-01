@@ -82,8 +82,10 @@ services:
       PLANNER_FRONTEND_BACKEND: "http://backend:8080"
       PLANNER_AUTH_API_KEY: ${PLANNER_API_KEY}
       PLANNER_AUTH_PASSWORD: ${PLANNER_AUTH_PASSWORD}
+    # The manifest is served without a login. Any other page answers 401, which
+    # wget counts as a failure.
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/manifest.json"]
       interval: 10s
       timeout: 5s
       retries: 3
